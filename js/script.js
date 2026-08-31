@@ -28,7 +28,7 @@ let visitTimer = null;
 function recordVisit() {
 
     //If the visit has already been accounted or if it's a development enviroment, return
-  if (hasCounted || (window.location.hostname == 'onlygabydev.github.io')) return;
+  if (hasCounted || (window.location.hostname !== 'onlygabydev.github.io')) return;
   hasCounted = true;
 
     //If not flagged as legacy count.
