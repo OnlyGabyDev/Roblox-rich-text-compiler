@@ -15,8 +15,7 @@ let charStyles = [];
 const TAG_PREVIEW_DELAY_MS = 3000;
 let tagPreviewTimer = null;
 
-//Single time visit counter!
-fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
+
 
 let hasCounted = false;
 
@@ -26,7 +25,7 @@ function recordVisit() {
   if (hasCounted) return;
   hasCounted = true;
   
-  fetch('https://your-api-url.com/hit/...')
+    fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
 }
 
 ['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(eventType => {
