@@ -16,7 +16,7 @@ const TAG_PREVIEW_DELAY_MS = 3000;
 let tagPreviewTimer = null;
 
 //Single time visit counter!
-fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
+//fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
 
 function clearTagPreviewTimer() {
     if (tagPreviewTimer) {
