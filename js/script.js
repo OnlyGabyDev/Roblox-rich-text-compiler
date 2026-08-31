@@ -18,6 +18,8 @@ let tagPreviewTimer = null;
 
 
 let hasCounted = false;
+let isBot = false;         
+let visitTimer = null;
 
 
 //====visitors tracking====
