@@ -20,6 +20,8 @@ let tagPreviewTimer = null;
 let hasCounted = false;
 
 
+//====visitors tracking====
+
 //Visitors counting with interaction filter to ignore bots and crawlers
 function recordVisit() {
 
@@ -27,12 +29,32 @@ function recordVisit() {
   if (hasCounted || (window.location.hostname !== 'onlygabydev.github.io')) return;
   hasCounted = true;
 
-    fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
+    //If not flagged as bot, count as a human interaction
+    visitTimer = setTimeout(() => {
+    if (!isBot) {
+      fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits");
+    }
+  }, 1000); //wait 1sec to let bots flag theirselves
 }
 
 ['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(eventType => {
   window.addEventListener(eventType, recordVisit, { once: true });
 });
+
+
+const got = document.getElementById('nav-skip-settings');
+if (got) {
+  got.addEventListener('click', (e) => {
+    e.preventDefault();
+    
+    isBot = true;
+    clearTimeout(visitTimer);
+    
+    fetch('https://abacus.jasoncameron.dev/hit/NullscapeLobby/bots-visits');
+  });
+}
+
+//====END OF VISITS SESSION====
 
 function clearTagPreviewTimer() {
     if (tagPreviewTimer) {
