@@ -12,7 +12,7 @@ let outlineEditMode = false;
 let charStyles = [];
 
 
-const TAG_PREVIEW_DELAY_MS = 3000;
+const TAG_PREVIEW_DELAY_MS = 0;
 let tagPreviewTimer = null;
 
 
@@ -56,7 +56,7 @@ function scheduleTagPreview() {
         }
 
         displayLabel.textContent =
-            "Will display as: ";
+            "Text tags will display as: ";
 
         displayName.classList.add(
             "preview-text--code"
@@ -541,7 +541,7 @@ function renderStyledHtml(
 
 function showFullText() {
     displayLabel.textContent =
-        "Will display as:";
+        "Text tags will display as:";
 
     displayLabel.classList.add(
         "preview-text--flat"
