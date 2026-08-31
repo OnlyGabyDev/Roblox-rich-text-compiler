@@ -22,9 +22,11 @@ let hasCounted = false;
 
 //Visitors counting with interaction filter to ignore bots and crawlers
 function recordVisit() {
-  if (hasCounted) return;
+
+    //If the visit has already been accounted or if it's a development enviroment, return
+  if (hasCounted || (window.location.hostname !== 'onlygabydev.github.io')) return;
   hasCounted = true;
-  
+
     fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
 }
 
