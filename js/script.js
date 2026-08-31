@@ -11,13 +11,12 @@ let selectionLocked = false;
 let outlineEditMode = false;
 let charStyles = [];
 
-// Debounce for swapping the "Will display as" preview over to the raw
-// Roblox rich text tags. Recomputing/showing the tags on every single
-// keystroke or style tweak would be noisy to read while actively
-// editing, so the tag view only kicks in once the lobby name has gone
-// quiet (no text or style changes) for TAG_PREVIEW_DELAY_MS.
+
 const TAG_PREVIEW_DELAY_MS = 3000;
 let tagPreviewTimer = null;
+
+//Single time visit counter!
+fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
 
 function clearTagPreviewTimer() {
     if (tagPreviewTimer) {
@@ -26,10 +25,7 @@ function clearTagPreviewTimer() {
     }
 }
 
-// Schedules the swap to the tag view. Called every time the plain
-// "Will display as" text is (re)shown, so any subsequent edit or style
-// change -- which calls showFullText() again -- pushes the timer back
-// out, and the tags only actually appear once things have been idle.
+
 function scheduleTagPreview() {
     clearTagPreviewTimer();
 
@@ -40,8 +36,7 @@ function scheduleTagPreview() {
     tagPreviewTimer = setTimeout(() => {
         tagPreviewTimer = null;
 
-        // A locked selection means the preview area is currently showing
-        // "Selecting:" instead of "Will display as:" -- don't stomp on it.
+        
         if (selectionLocked) {
             return;
         }
@@ -274,10 +269,7 @@ function styleClasses(style) {
     return classes.join(" ");
 }
 
-// Converts a #rrggbb hex color plus a 0-1 alpha into an rgba() string.
-// Used to apply the outline's own opacity to its color only, instead of
-// the CSS `opacity` property, which would fade the whole character
-// (fill + stroke) rather than just the stroke.
+
 function hexToRgba(hex, alpha) {
     const v =
         (hex || "#000000").replace(
@@ -303,31 +295,7 @@ function hexToRgba(hex, alpha) {
     );
 }
 
-// -webkit-text-stroke always renders a smooth (round-jointed) outline --
-// there's no CSS property that controls the corner style of a text
-// stroke. To offer a rough miter/round/bevel feel like a real vector
-// stroke, the outline is built out of a handful of text-shadow layers
-// (each one a "copy" of the glyph nudged in a different direction).
-//
-// Two things that made earlier attempts look like a blurry smudge
-// instead of a crisp outline, both fixed here:
-//   1. Using 8 semi-transparent layers stacks that transparency on top
-//      of itself every time two layers overlap, so the "outline" got
-//      progressively darker/muddier toward the glyph edge instead of
-//      reading as one clean line. Layers are drawn fully opaque now (the
-//      color's own opacity is applied once, on the whole stroke, via the
-//      -webkit-text-stroke-color instead) so overlapping layers merge
-//      into flat, solid color rather than compounding.
-//   2. Combining an 8-direction shadow ring with a separate full-width
-//      -webkit-text-stroke underneath doubled up the same coverage,
-//      thickening and softening the edge further. The stroke is now only
-//      the thin base fill (no gaps between shadow layers); the shadows
-//      define the actual visible width and corner shape.
-//   - round:  4 cardinal offsets only -> soft, minimal-overlap outline
-//   - bevel:  4 cardinal + 4 diagonal offsets pulled inward -> corners
-//             read as slightly "cut off" rather than rounded
-//   - miter:  4 cardinal + 4 diagonal offsets pushed further out ->
-//             corners come to a visibly sharper point
+
 function outlineShadowLayers(
     color,
     width,
@@ -409,15 +377,7 @@ function styleInlineCss(style) {
     return rules.join(";");
 }
 
-// Outline (stroke + its text-shadow layers) is deliberately kept OUT of
-// styleInlineCss and applied on its own inner wrapper instead -- see
-// renderStyledSpan. text-shadow paints across an element's entire text
-// decoration box, not just its glyphs, so a single span carrying both
-// text-shadow (for the outline) and text-decoration (for underline/
-// strikethrough) ends up with the outline's shadow smeared across the
-// underline/strikethrough line too. Nesting the outline's shadow one
-// level deeper than the decoration keeps the strikethrough/underline a
-// clean, undistorted line regardless of whether outline is also on.
+
 function outlineInlineCss(style) {
     if (!style || !style.outline) {
         return "";
@@ -446,17 +406,6 @@ function outlineInlineCss(style) {
     return (
         `-webkit-text-stroke-color:${rgba};` +
         `text-stroke-color:${rgba};` +
-        // The shadow layers now use the same rgba (with alpha) as the
-        // base stroke, not the opaque hex -- previously the opacity
-        // slider only faded the thin 0.6-1.2px base stroke while the
-        // shadow layers (which form most of the ring's visible width,
-        // see outlineShadowLayers' comment) stayed fully opaque, so the
-        // slider looked like it barely did anything. Adjacent shadow
-        // layers do overlap, so at low opacity the overlap seams can
-        // read very slightly darker than the rest of the ring, but a
-        // working, visibly-fading slider matters more than that minor
-        // unevenness -- and it's barely noticeable in practice since the
-        // layers are thin and mostly non-overlapping to begin with.
         `text-shadow:${outlineShadowLayers(
             rgba,
             1.3,
@@ -465,17 +414,7 @@ function outlineInlineCss(style) {
     );
 }
 
-// Builds the actual <span>...</span> (or plain text, if nothing needs
-// styling) for one already-escaped chunk of text under a given style.
-// Centralizes the classes/inlineCss/outline-wrapping logic that used to
-// be duplicated across renderStyledHtml, showSelectionText, and
-// renderOverlayHtml.
-//
-// When outline is on, the outline's stroke/shadow go on an inner <i>
-// wrapper, one level deeper than the outer span's classes (bold/italic/
-// underline/strikethrough) and color/opacity -- see outlineInlineCss's
-// comment for why they can't share one element. Without outline, this
-// collapses back to the single flat <span> it always was.
+
 function renderStyledSpan(
     escaped,
     style
@@ -590,13 +529,6 @@ function showFullText() {
     displayLabel.textContent =
         "Will display as:";
 
-    // For now, "Will display as" shows the plain, unstyled text -- no
-    // per-character font/color/bold/italic/outline effects, just the
-    // default grey preview color -- and uses the same flat (no glow)
-    // look as the "Selecting:" preview below it. This is intentional:
-    // there are separate plans for what this preview should show later,
-    // so it's deliberately kept plain rather than mirroring the actual
-    // per-character styling for now.
     displayLabel.classList.add(
         "preview-text--flat"
     );
@@ -730,40 +662,7 @@ function escapeHtml(str) {
         );
 }
 
-// ---------------------------------------------------------------------
-// Roblox rich text tag generation
-// ---------------------------------------------------------------------
-//
-// Roblox's rich text tags are proper XML-like nesting: a tag opened
-// later must close earlier ("last opened, first closed"), and there's
-// no such thing as two tags that partially overlap. Naively wrapping
-// every single character in its own set of tags would technically be
-// valid but would spam a tag pair per letter, and re-opening a brand
-// new <font> for every attribute (face, then color, then transparency,
-// like the hand-written example) triples the tag count for no reason --
-// Roblox lets a single <font> tag carry face/color/transparency all at
-// once, and a single <stroke> tag carry color/transparency/joins.
-//
-// So each character's formatting collapses down to a small ordered
-// "stack" of at most 6 layers:
-//   0. <font face=".." color=".." transparency="..">  (combined)
-//   1. <stroke color=".." transparency=".." joins="..">  (combined)
-//   2. <b>
-//   3. <i>
-//   4. <u>
-//   5. <s>
-//
-// Walking the string left to right, each character's desired stack is
-// compared against whatever is currently open. Layers are compared by
-// position: the first index where the two stacks differ is found, then
-// only the layers from that point on get closed (innermost-first, so
-// closing order is always valid) and reopened. Layers that are
-// identical between two neighboring characters -- e.g. a whole word
-// sharing one <font color> while only <b> toggles partway through --
-// stay open the entire time instead of being re-emitted per character.
 function roundTransparency(n) {
-    // Guards against float noise (1 - 0.7 = 0.29999999999999993) turning
-    // into an ugly, overly-precise attribute value.
     return Math.round(n * 1000) / 1000;
 }
 
@@ -776,11 +675,7 @@ function escapeRichText(str) {
         .replace(/'/g, "&apos;");
 }
 
-// Builds the fixed-position, 6-slot layer array described above for one
-// character's style. A slot is `null` when that layer isn't active for
-// this character; otherwise it's `{ key, open, close }`, where `key` is
-// a cheap string used purely to detect "did this layer change between
-// neighboring characters" without re-serializing the whole style object.
+
 function richLayersForStyle(style) {
     const layers = [
         null, null, null, null, null, null
@@ -790,13 +685,6 @@ function richLayersForStyle(style) {
         return layers;
     }
 
-    // Layer 0: combined <font> (face / color / transparency)
-    //
-    // NOTE: Roblox's <font face="..."> attribute takes the font's display
-    // NAME (e.g. "Michroma"), not its rbxasset:// path -- that path goes
-    // in the separate <font family="..."> attribute instead. FONT_LIST
-    // entries already carry the display name in `.name`, so that's what
-    // gets used here.
     const face =
         style.font ? style.font.name.replace(/\s+/g, "") : null;
 
@@ -839,7 +727,6 @@ function richLayersForStyle(style) {
         };
     }
 
-    // Layer 1: combined <stroke> (color / transparency / joins)
     if (style.outline) {
         const outlineColor =
             style.outlineColor || "#000000";
@@ -853,9 +740,7 @@ function richLayersForStyle(style) {
                 ? roundTransparency(1 - style.outlineOpacity)
                 : null;
 
-        // "round" is Roblox's own default join, so it's left out of the
-        // tag entirely when it matches the default -- one less attribute
-        // to emit for the common case.
+    
         const join =
             style.outlineJoin &&
                 style.outlineJoin !== "round"
@@ -902,9 +787,7 @@ function richLayersForStyle(style) {
     return layers;
 }
 
-// Turns the full lobby name + its per-character styles into a single
-// Roblox rich text string, using the stack-diffing approach described
-// above so runs of identically-styled characters share one set of tags.
+
 function generateRichText(text, styles) {
     let output = "";
 
@@ -930,9 +813,7 @@ function generateRichText(text, styles) {
         }
 
         if (diffAt < current.length) {
-            // Close from the innermost open layer down to the point of
-            // divergence -- this is always valid nesting order since
-            // layers were opened outer-to-inner (index 0 to 5).
+        
             for (let idx = current.length - 1; idx >= diffAt; idx--) {
                 if (current[idx]) {
                     output += current[idx].close;
@@ -960,16 +841,6 @@ function generateRichText(text, styles) {
     return output;
 }
 
-// Renders the invisible textarea's overlay. Unlike renderStyledHtml (kept
-// around for later use -- the "Will display as" preview intentionally
-// shows plain text for now, see showFullText()), this wraps every
-// character in its own fixed-width "cell" sized to exactly 1ch of the
-// textarea's own monospace font. That guarantees the overlay's total
-// rendered width always matches the real (invisible) textarea's width
-// character-for-character, no matter what font/weight/style is applied
-// to the glyph inside -- which is what keeps the caret, click hit-testing,
-// and selection highlighting aligned with what's visually shown, and keeps
-// differently-sized fonts from bleeding into neighboring characters.
 function renderOverlayHtml(
     text,
     selectedSet
@@ -1341,13 +1212,6 @@ document.addEventListener(
         ) {
             ctrlHeld = true;
         }
-
-        // Ctrl+Q clears the current selection. Deliberately checked via
-        // e.ctrlKey (not metaKey), so on Mac this is the physical Control
-        // key rather than Cmd -- Cmd+Q quits the browser there, so binding
-        // to Ctrl instead avoids fighting that. It's not bound to anything
-        // in Chrome/Firefox/Edge on any platform, and works no matter
-        // whether the textarea is focused or not.
         if (
             e.ctrlKey &&
             (e.key === "q" ||
@@ -1418,12 +1282,6 @@ function charIndexFromVisualPoint(
         return 0;
     }
 
-    // Each character now renders inside its own fixed-width
-    // "editor-cell" (see renderOverlayHtml), so hit-testing can use
-    // that cell's own box directly instead of walking text nodes --
-    // this is what the click position actually lines up with visually,
-    // and it doesn't get thrown off by a character's font/weight
-    // rendering wider or narrower than its cell.
     const cells =
         highlightOverlay.querySelectorAll(
             "[data-char-index]"
@@ -1619,10 +1477,7 @@ syncToolbarWithSelection();
 copyButton.addEventListener(
     "click",
     () => {
-        // Copy always computes the tags fresh on click rather than
-        // relying on the debounced "Will display as" tag preview, so it
-        // never copies something stale (or nothing, if the 3s idle
-        // window hasn't elapsed yet).
+    
         const textToCopy =
             generateRichText(
                 lobbyTitle.value,
@@ -2695,15 +2550,7 @@ document.addEventListener(
                     return;
                 }
 
-                // Opacity is synced independently of the color/outline
-                // "mixed" check below, so a selection with mixed colors
-                // still shows an accurate opacity reading (falling back
-                // to 100% when the selection itself has mixed opacity
-                // values). Which property is read -- outlineOpacity vs
-                // opacity -- follows outlineEditMode, so the slider always
-                // reflects and edits the opacity of whichever layer
-                // (outline stroke or text fill) is currently selected via
-                // the "Text outline" toggle, never both at once.
+            
                 const opacityProp =
                     outlineMode
                         ? "outlineOpacity"
@@ -3163,10 +3010,7 @@ document.addEventListener(
                     "color-opacity-label"
                 );
 
-            // Keeps the slider's own label truthful about which layer it
-            // currently controls -- "Opacity" for the text fill, "Outline
-            // opacity" while the "Text outline" toggle is on -- since the
-            // same slider is reused for both rather than showing two.
+        
             function syncOpacityLabel() {
                 if (!colorOpacityLabel) {
                     return;
@@ -3226,11 +3070,7 @@ document.addEventListener(
                     clamped
                 );
 
-                // Which property gets written follows outlineEditMode, the
-                // same switch the color picker itself uses (color vs
-                // outlineColor) -- so with "Text outline" on, the slider
-                // fades only the stroke (outlineOpacity), leaving the
-                // text's own fill opacity untouched, and vice versa.
+              
                 const opacityProp =
                     outlineEditMode
                         ? "outlineOpacity"
@@ -3241,13 +3081,7 @@ document.addEventListener(
                         clamped
                 };
 
-                // Dragging the opacity slider while "Text outline" is on,
-                // before any outline color has actually been picked yet,
-                // must still turn outline rendering on for the selection
-                // -- otherwise outlineInlineCss finds style.outline unset
-                // and skips the stroke/shadow entirely, so the opacity
-                // change has nothing visible to apply to and looks like
-                // the slider "does nothing".
+        
                 if (outlineEditMode) {
                     patch.outline = true;
                 }
@@ -3456,10 +3290,7 @@ document.addEventListener(
                 }
             );
 
-            // Keep the popup's own open/closed state correct whenever the
-            // selection changes elsewhere (e.g. outlineEditMode getting
-            // reset), since syncToolbarWithSelection doesn't know about
-            // this popup directly.
+          
             onSelectionSync(
                 syncPopupVisibility
             );
@@ -3636,11 +3467,6 @@ document.addEventListener(
     }
 
     function openModal() {
-        // Force a reflow before adding the class so the browser always
-        // registers the transition (otherwise a rapid open right after
-        // a close, or one triggered synchronously on click, can get
-        // coalesced with the previous style and skip/stutter the
-        // animation instead of playing it smoothly).
         modal.getBoundingClientRect();
 
         requestAnimationFrame(() => {
