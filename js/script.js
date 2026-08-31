@@ -18,25 +18,25 @@ let tagPreviewTimer = null;
 
 
 let hasCounted = false;
-let isBot = false;         
+let isLegacy = false;         
 let visitTimer = null;
 
 
 //====visitors tracking====
 
-//Visitors counting with interaction filter to ignore bots and crawlers
+//Visitors counting
 function recordVisit() {
 
     //If the visit has already been accounted or if it's a development enviroment, return
-  if (hasCounted || (window.location.hostname !== 'onlygabydev.github.io')) return;
+  if (hasCounted || (window.location.hostname == 'onlygabydev.github.io')) return;
   hasCounted = true;
 
-    //If not flagged as bot, count as a human interaction
+    //If not flagged as legacy count.
     visitTimer = setTimeout(() => {
-    if (!isBot) {
+    if (!isLegacy) {
       fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits");
     }
-  }, 1000); //wait 1sec to let bots flag theirselves
+  }, 500); //wait 1sec 
 }
 
 ['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(eventType => {
@@ -49,10 +49,10 @@ if (got) {
   got.addEventListener('click', (e) => {
     e.preventDefault();
     
-    isBot = true;
+    isLegacy = true;
     clearTimeout(visitTimer);
     
-    fetch('https://abacus.jasoncameron.dev/hit/NullscapeLobby/bots-visits');
+    fetch('https://abacus.jasoncameron.dev/hit/NullscapeLobby/theme-legacy-loads');
   });
 }
 
