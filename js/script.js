@@ -18,6 +18,21 @@ let tagPreviewTimer = null;
 //Single time visit counter!
 fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits")
 
+let hasCounted = false;
+
+
+//Visitors counting with interaction filter to ignore bots and crawlers
+function recordVisit() {
+  if (hasCounted) return;
+  hasCounted = true;
+  
+  fetch('https://your-api-url.com/hit/...')
+}
+
+['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(eventType => {
+  window.addEventListener(eventType, recordVisit, { once: true });
+});
+
 function clearTagPreviewTimer() {
     if (tagPreviewTimer) {
         clearTimeout(tagPreviewTimer);
