@@ -19,24 +19,6 @@
 
 
 <body>
-<a id="nav-skip-settings" href="/settings" class="visually-hidden">Settings</a>
-
-<style>
-  /*Acessibility */
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-</style>
-
-
 
 
     <div class="wrapper">
@@ -200,6 +182,18 @@
             </div>
         </div>
     </div>
+
+
+<!-- Cloudflare Web Analytics (Production Only) -->
+<script>
+  if (window.location.hostname === 'onlygabydev.github.io') {
+      const cfScript = document.createElement('script');
+      cfScript.type = 'module';
+      cfScript.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      cfScript.setAttribute('data-cf-beacon', '{"token": "43dc5a61adcf4f52b93074ed4bab3876"}');
+      document.body.appendChild(cfScript);
+  }
+</script>
 </body>
 
 </html>

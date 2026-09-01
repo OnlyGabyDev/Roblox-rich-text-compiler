@@ -17,47 +17,6 @@ let tagPreviewTimer = null;
 
 
 
-let hasCounted = false;
-let isLegacy = false;         
-let visitTimer = null;
-
-
-//====visitors tracking====
-
-//Visitors counting
-function recordVisit() {
-
-    //If the visit has already been accounted or if it's a development enviroment, return
-  if (hasCounted || (window.location.hostname !== 'onlygabydev.github.io')) return;
-  hasCounted = true;
-
-    //If not flagged as legacy count.
-    visitTimer = setTimeout(() => {
-    if (!isLegacy) {
-      fetch("https://abacus.jasoncameron.dev/hit/NullscapeLobby/visits");
-    }
-  }, 500); //wait 1sec 
-}
-
-['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(eventType => {
-  window.addEventListener(eventType, recordVisit, { once: true });
-});
-
-
-const got = document.getElementById('nav-skip-settings');
-if (got) {
-  got.addEventListener('click', (e) => {
-    e.preventDefault();
-    
-    isLegacy = true;
-    clearTimeout(visitTimer);
-    
-    fetch('https://abacus.jasoncameron.dev/hit/NullscapeLobby/theme-legacy-loads');
-  });
-}
-
-//====END OF VISITS SESSION====
-
 function clearTagPreviewTimer() {
     if (tagPreviewTimer) {
         clearTimeout(tagPreviewTimer);
