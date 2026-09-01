@@ -2671,99 +2671,172 @@ document.addEventListener(
 
             let svDragging =
                 false;
+            let svPointerId =
+                null;
+            let svPointerX = 0.5;
+            let svPointerY = 0.5;
 
-            function updateSVFromEvent(
+            function clampSVValue(
+                value
+            ) {
+                return Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        value
+                    )
+                );
+            }
+
+            function setSVFromNormalized(
+                x,
+                y,
+                commit = false
+            ) {
+                const clampedX =
+                    clampSVValue(x);
+                const clampedY =
+                    clampSVValue(y);
+
+                svPointerX =
+                    clampedX;
+                svPointerY =
+                    clampedY;
+                S = clampedX;
+                V = 1 - clampedY;
+
+                setFromHSV(
+                    commit
+                );
+            }
+
+            function updateSVFromPointer(
                 e
             ) {
                 const rect =
                     sv.getBoundingClientRect();
 
-                const clientX =
-                    e.touches
-                        ? e.touches[0]
-                            .clientX
-                        : e.clientX;
-
-                const clientY =
-                    e.touches
-                        ? e.touches[0]
-                            .clientY
-                        : e.clientY;
-
-                let x =
+                const x =
                     (
-                        clientX -
+                        e.clientX -
                         rect.left
                     ) /
                     rect.width;
 
-                let y =
+                const y =
                     (
-                        clientY -
+                        e.clientY -
                         rect.top
                     ) /
                     rect.height;
 
-                x = Math.max(
-                    0,
-                    Math.min(
-                        1,
-                        x
-                    )
-                );
-
-                y = Math.max(
-                    0,
-                    Math.min(
-                        1,
-                        y
-                    )
-                );
-
-                S = x;
-                V = 1 - y;
-
-                setFromHSV(
+                setSVFromNormalized(
+                    x,
+                    y,
                     false
                 );
             }
 
+            function stopSVDrag(
+                pointerId
+            ) {
+                if (
+                    svPointerId !==
+                    null &&
+                    pointerId !==
+                    undefined &&
+                    svPointerId !==
+                    pointerId
+                ) {
+                    return;
+                }
+
+                if (
+                    svDragging
+                ) {
+                    svDragging =
+                        false;
+                    svPointerId =
+                        null;
+
+                    if (
+                        typeof sv.releasePointerCapture ===
+                            "function" &&
+                        sv.hasPointerCapture(
+                            pointerId
+                        )
+                    ) {
+                        sv.releasePointerCapture(
+                            pointerId
+                        );
+                    }
+
+                    commitPendingStyleChange();
+                }
+            }
+
             sv.addEventListener(
-                "mousedown",
+                "pointerdown",
                 e => {
+                    if (
+                        e.button !==
+                        0
+                    ) {
+                        return;
+                    }
+
                     svDragging =
                         true;
+                    svPointerId =
+                        e.pointerId;
 
-                    updateSVFromEvent(
+                    if (
+                        typeof sv.setPointerCapture ===
+                            "function"
+                    ) {
+                        sv.setPointerCapture(
+                            e.pointerId
+                        );
+                    }
+
+                    updateSVFromPointer(
                         e
                     );
                 }
             );
 
-            window.addEventListener(
-                "mousemove",
+            sv.addEventListener(
+                "pointermove",
                 e => {
                     if (
-                        svDragging
+                        !svDragging ||
+                        e.pointerId !==
+                        svPointerId
                     ) {
-                        updateSVFromEvent(
-                            e
-                        );
+                        return;
                     }
+
+                    updateSVFromPointer(
+                        e
+                    );
                 }
             );
 
-            window.addEventListener(
-                "mouseup",
-                () => {
-                    if (
-                        svDragging
-                    ) {
-                        svDragging =
-                            false;
+            sv.addEventListener(
+                "pointerup",
+                e => {
+                    stopSVDrag(
+                        e.pointerId
+                    );
+                }
+            );
 
-                        commitPendingStyleChange();
-                    }
+            sv.addEventListener(
+                "pointercancel",
+                e => {
+                    stopSVDrag(
+                        e.pointerId
+                    );
                 }
             );
 
