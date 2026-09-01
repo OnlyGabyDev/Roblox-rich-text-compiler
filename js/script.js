@@ -2058,6 +2058,10 @@ document.addEventListener(
             );
         }
 
+        document.body.classList.add(
+            "menus-initialized"
+        );
+
         panels.forEach(panel => {
             panel.classList.add(
                 "menu-closed"
@@ -2067,19 +2071,8 @@ document.addEventListener(
                 "aria-hidden",
                 "true"
             );
-
-            if (
-                panel.classList &&
-                panel.classList.contains(
-                    "color-panel-wrap"
-                )
-            ) {
-                panel.style.display =
-                    "";
-            } else {
-                panel.style.display =
-                    "none";
-            }
+            panel.style.display =
+                "none";
         });
 
         mapping.forEach(

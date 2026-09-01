@@ -973,6 +973,14 @@ main {
     width: 100%;
 }
 
+body:not(.menus-initialized) .aside-left-full,
+body:not(.menus-initialized) .color-panel-wrap,
+body:not(.menus-initialized) .aside-bottom-right {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
 .aside-left-full,
 .color-panel-wrap,
 .aside-bottom-right {
