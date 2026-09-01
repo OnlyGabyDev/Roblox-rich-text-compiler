@@ -604,6 +604,8 @@ function clearSelection({
     keepLock = false
 } = {}) {
     selectedIndices = [];
+    keyboardSelectionAnchor = 0;
+    keyboardCaretVisible = false;
 
     if (!keepLock) {
         selectionLocked = false;
@@ -842,7 +844,8 @@ function generateRichText(text, styles) {
 
 function renderOverlayHtml(
     text,
-    selectedSet
+    selectedSet,
+    caretIndex = null
 ) {
     let html = "";
 
@@ -860,6 +863,11 @@ function renderOverlayHtml(
             selectedSet
                 ? selectedSet.has(i)
                 : false;
+
+        const isCaret =
+            caretIndex !== null &&
+            i === caretIndex &&
+            !selected;
 
         const escaped =
             escapeHtml(
@@ -879,6 +887,11 @@ function renderOverlayHtml(
             (
                 selected
                     ? " editor-cell--selected"
+                    : ""
+            ) +
+            (
+                isCaret
+                    ? " editor-cell--caret"
                     : ""
             );
 
@@ -900,7 +913,10 @@ function renderHighlights() {
     highlightOverlay.innerHTML =
         renderOverlayHtml(
             text,
-            selectedSet
+            selectedSet,
+            keyboardCaretVisible
+                ? keyboardSelectionAnchor
+                : null
         );
 
     syncOverlayScroll();
@@ -1136,6 +1152,206 @@ lobbyTitle.addEventListener(
 );
 
 let ctrlHeld = false;
+let keyboardSelectionAnchor = 0;
+let keyboardCaretVisible = false;
+
+function syncSelectionFromTextRange(
+    start,
+    end
+) {
+    const safeStart =
+        Math.max(
+            0,
+            Math.min(
+                start,
+                lobbyTitle.value.length
+            )
+        );
+    const safeEnd =
+        Math.max(
+            safeStart,
+            Math.min(
+                end,
+                lobbyTitle.value.length
+            )
+        );
+
+    selectedIndices = [];
+    addRange(
+        safeStart,
+        safeEnd
+    );
+    selectionLocked =
+        selectedIndices.length > 0;
+
+    if (
+        safeStart !==
+        safeEnd &&
+        lobbyTitle.selectionStart !==
+        safeStart
+    ) {
+        lobbyTitle.setSelectionRange(
+            safeStart,
+            safeEnd
+        );
+    }
+
+    renderHighlights();
+
+    if (selectionLocked) {
+        showSelectionText();
+    } else {
+        showFullText();
+    }
+
+    syncToolbarWithSelection();
+}
+
+function applyKeyboardSelection(
+    nextIndices,
+    replace = false
+) {
+    if (!nextIndices.length) {
+        return;
+    }
+
+    const uniqueIndices =
+        [...new Set(nextIndices)].sort(
+            (a, b) => a - b
+        );
+
+    if (replace) {
+        selectedIndices = uniqueIndices;
+    } else {
+        uniqueIndices.forEach(index => {
+            if (!selectedIndices.includes(index)) {
+                selectedIndices.push(index);
+            } else {
+                selectedIndices = selectedIndices.filter(
+                    i => i !== index
+                );
+            }
+        });
+
+        selectedIndices.sort(
+            (a, b) => a - b
+        );
+    }
+
+    selectionLocked =
+        selectedIndices.length > 0;
+    keyboardSelectionAnchor =
+        uniqueIndices[uniqueIndices.length - 1] ??
+        keyboardSelectionAnchor;
+
+    renderHighlights();
+
+    if (selectionLocked) {
+        showSelectionText();
+    } else {
+        showFullText();
+    }
+
+    syncToolbarWithSelection();
+}
+
+function handleSingleLetterSelection(
+    direction
+) {
+    const textLength =
+        lobbyTitle.value.length;
+
+    if (textLength === 0) {
+        return;
+    }
+
+    keyboardCaretVisible = true;
+
+    const target =
+        direction === "left"
+            ? Math.max(
+                  0,
+                  keyboardSelectionAnchor - 1
+              )
+            : Math.min(
+                  textLength - 1,
+                  keyboardSelectionAnchor + 1
+              );
+
+    if (
+        target < 0 ||
+        target >= textLength
+    ) {
+        return;
+    }
+
+    keyboardSelectionAnchor = target;
+    selectionLocked = selectedIndices.length > 0;
+
+    renderHighlights();
+
+    if (selectionLocked) {
+        showSelectionText();
+    } else {
+        showFullText();
+    }
+
+    syncToolbarWithSelection();
+}
+
+function handleShiftArrowSelection(
+    direction
+) {
+    const textLength =
+        lobbyTitle.value.length;
+
+    if (
+        textLength === 0
+    ) {
+        return;
+    }
+
+    keyboardCaretVisible = true;
+
+    const target =
+        direction === "left"
+            ? Math.max(
+                  0,
+                  keyboardSelectionAnchor - 1
+              )
+            : Math.min(
+                  textLength - 1,
+                  keyboardSelectionAnchor + 1
+              );
+
+    if (
+        target < 0 ||
+        target >= textLength
+    ) {
+        return;
+    }
+
+    const nextSelection =
+        new Set(selectedIndices);
+    nextSelection.add(target);
+
+    selectedIndices = [...nextSelection].sort(
+        (a, b) => a - b
+    );
+    keyboardSelectionAnchor = target;
+    selectionLocked =
+        selectedIndices.length > 0;
+
+    renderHighlights();
+
+    if (selectionLocked) {
+        showSelectionText();
+    } else {
+        showFullText();
+    }
+
+    syncToolbarWithSelection();
+}
 
 lobbyTitle.addEventListener(
     "select",
@@ -1211,12 +1427,15 @@ document.addEventListener(
         ) {
             ctrlHeld = true;
         }
+
         if (
             e.ctrlKey &&
             (e.key === "q" ||
                 e.key === "Q")
         ) {
             e.preventDefault();
+            keyboardSelectionAnchor = 0;
+            keyboardCaretVisible = false;
             clearSelection();
         }
 
@@ -1238,7 +1457,10 @@ document.addEventListener(
             } else {
                 undoHistory();
             }
-        } else if (
+            return;
+        }
+
+        if (
             ctrlOrCmd &&
             (
                 e.key === "y" ||
@@ -1247,7 +1469,41 @@ document.addEventListener(
         ) {
             e.preventDefault();
             redoHistory();
+            return;
         }
+
+        const isArrowKey =
+            e.key === "ArrowLeft" ||
+            e.key === "ArrowRight" ||
+            e.key === "Left" ||
+            e.key === "Right";
+
+        if (!isArrowKey || e.altKey) {
+            return;
+        }
+
+        const direction =
+            e.key === "ArrowLeft" ||
+            e.key === "Left"
+                ? "left"
+                : "right";
+
+        if (ctrlOrCmd) {
+            return;
+        }
+
+        e.preventDefault();
+
+        if (e.shiftKey) {
+            handleShiftArrowSelection(
+                direction
+            );
+            return;
+        }
+
+        handleSingleLetterSelection(
+            direction
+        );
     }
 );
 
