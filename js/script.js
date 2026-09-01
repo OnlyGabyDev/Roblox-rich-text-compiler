@@ -1434,9 +1434,12 @@ document.addEventListener(
                 e.key === "Q")
         ) {
             e.preventDefault();
-            keyboardSelectionAnchor = 0;
             keyboardCaretVisible = false;
-            clearSelection();
+            selectedIndices = [];
+            selectionLocked = false;
+            renderHighlights();
+            showFullText();
+            syncToolbarWithSelection();
         }
 
         const ctrlOrCmd =
