@@ -189,7 +189,44 @@ main {
     font-size: 1.2rem;
     margin-top: 0.5rem;
     margin-bottom: 0.5rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
     color: rgb(126, 126, 126);
+}
+
+.preview-text--scaled {
+    font-size: var(--preview-font-size);
+}
+
+.preview-text--truncated {
+    position: relative;
+}
+
+.preview-text--truncated::after {
+    content: "...";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding-left: 0.4rem;
+    background: linear-gradient(to right, transparent, #05000d 35%);
+    pointer-events: none;
+}
+
+.preview-text--expanded {
+    cursor: text;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 92, 255, 0.55) transparent;
+}
+
+.preview-text--scaled .preview-text {
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.preview-text--code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 
@@ -1120,6 +1157,12 @@ body:not(.menus-initialized) .aside-bottom-right {
         width: 506px;
     }
 
+    .hidden-display-view {
+        width: 506px;
+        max-width: 100%;
+        overflow: hidden;
+    }
+
     .aside {
         position: absolute;
         top: 0;
@@ -1321,6 +1364,12 @@ body:not(.menus-initialized) .aside-bottom-right {
         width: 506px;
     }
 
+    .hidden-display-view {
+        width: 506px;
+        max-width: 100%;
+        overflow: hidden;
+    }
+
     .aside {
         position: absolute;
         top: 0;
@@ -1415,6 +1464,10 @@ body:not(.menus-initialized) .aside-bottom-right {
     }
 
     .text-editor-wrap {
+        width: 100%;
+    }
+
+    .hidden-display-view {
         width: 100%;
     }
 

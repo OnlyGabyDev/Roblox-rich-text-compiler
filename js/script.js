@@ -14,6 +14,7 @@ let charStyles = [];
 
 const TAG_PREVIEW_DELAY_MS = 0;
 let tagPreviewTimer = null;
+let previewExpanded = false;
 
 
 
@@ -52,6 +53,8 @@ function scheduleTagPreview() {
                 lobbyTitle.value,
                 charStyles
             );
+
+        fitPreviewText();
     }, TAG_PREVIEW_DELAY_MS);
 }
 
@@ -231,6 +234,92 @@ function refreshDisplayView() {
         );
     }
 }
+
+function fitPreviewText() {
+    const preview = displayView.querySelector(".preview-text");
+
+    if (!preview) {
+        return;
+    }
+
+    preview.classList.remove("preview-text--scaled");
+    preview.style.removeProperty("--preview-font-size");
+    preview.style.removeProperty("line-height");
+    preview.style.removeProperty("max-height");
+    preview.style.removeProperty("overflow");
+    preview.classList.remove("preview-text--truncated");
+    preview.classList.remove("preview-text--expanded");
+
+    const baseSize = parseFloat(
+        getComputedStyle(preview).fontSize
+    );
+    if (!baseSize) {
+        return;
+    }
+
+    let size = baseSize;
+    const minSize = 12;
+
+    while (
+        preview.getBoundingClientRect().height >
+            size * 1.2 * 5 &&
+        size > minSize
+    ) {
+        size = Math.max(minSize, size - 1);
+        preview.style.setProperty(
+            "--preview-font-size",
+            `${size}px`
+        );
+        preview.style.lineHeight = `${size * 1.2}px`;
+        preview.classList.add("preview-text--scaled");
+    }
+
+    if (preview.getBoundingClientRect().height > size * 1.2 * 5) {
+        preview.classList.add("preview-text--scaled");
+        preview.style.maxHeight = `${size * 1.2 * 5}px`;
+        preview.style.overflow = previewExpanded
+            ? "auto"
+            : "hidden";
+        preview.classList.toggle(
+            "preview-text--expanded",
+            previewExpanded
+        );
+        preview.classList.toggle(
+            "preview-text--truncated",
+            !previewExpanded
+        );
+    }
+}
+
+displayView.addEventListener(
+    "click",
+    () => {
+        if (previewExpanded) {
+            return;
+        }
+
+        previewExpanded = true;
+        fitPreviewText();
+    }
+);
+
+document.addEventListener(
+    "click",
+    e => {
+        if (
+            previewExpanded &&
+            !displayView.contains(e.target)
+        ) {
+            previewExpanded = false;
+            fitPreviewText();
+        }
+    }
+);
+
+window.addEventListener(
+    "resize",
+    fitPreviewText
+);
 
 function styleClasses(style) {
     if (!style) {
@@ -525,6 +614,7 @@ function renderStyledHtml(
 }
 
 function showFullText() {
+    previewExpanded = false;
     displayLabel.textContent =
         "Text tags will display as:";
 
@@ -543,10 +633,12 @@ function showFullText() {
     displayName.textContent =
         lobbyTitle.value;
 
+    fitPreviewText();
     scheduleTagPreview();
 }
 
 function showSelectionText() {
+    previewExpanded = false;
     // Selecting text swaps this whole area over to a live selection
     // preview -- cancel any pending tag-view swap so it can't fire mid
     // selection and overwrite it.
@@ -598,6 +690,7 @@ function showSelectionText() {
     }
 
     displayName.innerHTML = html;
+    fitPreviewText();
 }
 
 function clearSelection({
