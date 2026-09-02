@@ -1153,6 +1153,10 @@ lobbyTitle.addEventListener(
 
 let ctrlHeld = false;
 let keyboardSelectionAnchor = 0;
+let touchSelectionTimer = null;
+let touchSelectionStart = -1;
+let touchSelecting = false;
+let suppressNextTouchClick = false;
 let keyboardCaretVisible = false;
 
 function syncSelectionFromTextRange(
@@ -1589,6 +1593,128 @@ function charIndexFromVisualPoint(
     return text.length;
 }
 
+function updateTouchSelection(index) {
+    const textLength = lobbyTitle.value.length;
+    const end = Math.max(
+        0,
+        Math.min(index, textLength - 1)
+    );
+    const start = Math.min(
+        touchSelectionStart,
+        end
+    );
+    const finish = Math.max(
+        touchSelectionStart,
+        end
+    );
+
+    for (let i = start; i <= finish; i++) {
+        if (lobbyTitle.value[i] !== "\n") {
+            addIndex(i);
+        }
+    }
+
+    selectionLocked = selectedIndices.length > 0;
+    renderHighlights();
+
+    if (selectionLocked) {
+        showSelectionText();
+    } else {
+        showFullText();
+    }
+
+    syncToolbarWithSelection();
+}
+
+lobbyTitle.addEventListener(
+    "pointerdown",
+    e => {
+        if (e.pointerType !== "touch" || !lobbyTitle.value.length) {
+            return;
+        }
+
+        touchSelectionStart = charIndexFromVisualPoint(
+            e.clientX,
+            e.clientY
+        );
+
+        if (
+            touchSelectionStart >= lobbyTitle.value.length ||
+            lobbyTitle.value[touchSelectionStart] === "\n"
+        ) {
+            touchSelectionStart = -1;
+            return;
+        }
+
+        touchSelecting = false;
+        touchSelectionTimer = setTimeout(() => {
+            touchSelectionTimer = null;
+            touchSelecting = true;
+            updateTouchSelection(touchSelectionStart);
+        }, 350);
+    }
+);
+
+lobbyTitle.addEventListener(
+    "pointermove",
+    e => {
+        if (
+            e.pointerType !== "touch" ||
+            touchSelectionStart < 0
+        ) {
+            return;
+        }
+
+        if (touchSelecting) {
+            e.preventDefault();
+            updateTouchSelection(
+                charIndexFromVisualPoint(
+                    e.clientX,
+                    e.clientY
+                )
+            );
+        }
+    }
+);
+
+lobbyTitle.addEventListener(
+    "pointerup",
+    e => {
+        if (e.pointerType !== "touch") {
+            return;
+        }
+
+        if (touchSelectionTimer) {
+            clearTimeout(touchSelectionTimer);
+            touchSelectionTimer = null;
+        }
+
+        if (touchSelecting) {
+            suppressNextTouchClick = true;
+        }
+
+        touchSelecting = false;
+        touchSelectionStart = -1;
+    }
+);
+
+lobbyTitle.addEventListener(
+    "pointercancel",
+    e => {
+        if (e.pointerType !== "touch") {
+            return;
+        }
+
+        if (touchSelectionTimer) {
+            clearTimeout(touchSelectionTimer);
+            touchSelectionTimer = null;
+        }
+
+        touchSelecting = false;
+        touchSelectionStart = -1;
+    }
+);
+
 lobbyTitle.addEventListener(
     "mousedown",
     e => {
@@ -1657,6 +1783,11 @@ lobbyTitle.addEventListener(
 lobbyTitle.addEventListener(
     "click",
     e => {
+        if (suppressNextTouchClick) {
+            suppressNextTouchClick = false;
+            return;
+        }
+
         if (
             e.ctrlKey ||
             e.metaKey
