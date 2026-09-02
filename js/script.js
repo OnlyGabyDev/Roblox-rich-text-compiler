@@ -3340,11 +3340,13 @@ function renderGradientStopColors() {
                     gradientConfig.colors = ["#ff0000", "#00ff00", "#0000ff"];
                 }
 
-                if (type === GRADIENT_TYPES.THREE_COLOR) {
-                    gradientConfig.handles = [0.33, 0.67];
-                } else {
-                    gradientConfig.handles = [0.5];
-                }
+if (type === GRADIENT_TYPES.THREE_COLOR) {
+    gradientConfig.handles = [0.33, 0.67];
+} else if (type === GRADIENT_TYPES.OUTER_MIDDLE) {
+    gradientConfig.handles = [0.3]; // cor do meio domina ~90% do centro
+} else {
+    gradientConfig.handles = [0.5];
+}
 
                 renderGradientPill();
                 renderGradientStopColors();
