@@ -11,11 +11,9 @@ let selectionLocked = false;
 let outlineEditMode = false;
 let charStyles = [];
 
-
 const TAG_PREVIEW_DELAY_MS = 0;
 let tagPreviewTimer = null;
 let previewExpanded = false;
-
 
 
 function clearTagPreviewTimer() {
@@ -1057,6 +1055,160 @@ function applyStyleToSelection(
 
 function commitPendingStyleChange() {
     pushHistory();
+}
+
+const GRADIENT_TYPES = Object.freeze({
+    RAINBOW: "rainbow",
+    TWO_COLOR: "two-color",
+    THREE_COLOR: "three-color",
+    OUTER_MIDDLE: "outer-middle"
+});
+
+function hexToRgbTuple(hex) {
+    const value = (hex || "#000000").replace("#", "");
+    return [
+        parseInt(value.slice(0, 2), 16) || 0,
+        parseInt(value.slice(2, 4), 16) || 0,
+        parseInt(value.slice(4, 6), 16) || 0
+    ];
+}
+
+function rgbTupleToHex(rgb) {
+    return "#" + rgb.map(value =>
+        Math.round(value).toString(16).padStart(2, "0")
+    ).join("");
+}
+
+function lerpRgb(a, b, t) {
+    return a.map((value, index) =>
+        value + (b[index] - value) * t
+    );
+}
+
+function sampleStops(stops, t, cyclic = false) {
+    const value = cyclic
+        ? ((t % 1) + 1) % 1
+        : Math.max(0, Math.min(1, t));
+
+    for (let i = 0; i < stops.length - 1; i++) {
+        if (value <= stops[i + 1].pos) {
+            const span = stops[i + 1].pos - stops[i].pos || 1;
+            return lerpRgb(
+                stops[i].rgb,
+                stops[i + 1].rgb,
+                (value - stops[i].pos) / span
+            );
+        }
+    }
+
+    return stops[stops.length - 1].rgb;
+}
+
+function hueToRgb(hue) {
+    const h = ((hue % 360) + 360) % 360;
+    const c = 1;
+    const x = 1 - Math.abs((h / 60) % 2 - 1);
+    const sector = Math.floor(h / 60);
+    const values = [
+        [c, x, 0], [x, c, 0], [0, c, x],
+        [0, x, c], [x, 0, c], [c, 0, x]
+    ];
+    return values[sector].map(value => value * 255);
+}
+
+function remapThroughHandles(t, handles) {
+    const fromPts = [0, ...handles, 1];
+    const n = fromPts.length - 1;
+    const toPts = Array.from({ length: n + 1 }, (_, i) => i / n);
+
+    for (let i = 0; i < fromPts.length - 1; i++) {
+        if (t >= fromPts[i] && t <= fromPts[i + 1]) {
+            const span = fromPts[i + 1] - fromPts[i] || 1;
+            const localT = (t - fromPts[i]) / span;
+            return toPts[i] + (toPts[i + 1] - toPts[i]) * localT;
+        }
+    }
+
+    return t;
+}
+
+function sampleWeightedLinear(colors, handles, t) {
+    const stops = colors.map((hex, i) => ({
+        pos: i / (colors.length - 1),
+        rgb: hexToRgbTuple(hex)
+    }));
+    return sampleStops(
+        stops,
+        remapThroughHandles(t, handles),
+        false
+    );
+}
+
+function sampleRainbow(t, handlePos) {
+    const stops = [];
+    for (let i = 0; i <= 12; i++) {
+        stops.push({
+            pos: i / 12,
+            rgb: hueToRgb((i / 12) * 360)
+        });
+    }
+    return sampleStops(stops, t + handlePos, true);
+}
+
+function sampleOuterMiddle(colorA, colorB, t, handlePos) {
+    const mid = Math.max(0.08, Math.min(0.92, handlePos));
+    return sampleStops([
+        { pos: 0, rgb: hexToRgbTuple(colorA) },
+        { pos: mid, rgb: hexToRgbTuple(colorB) },
+        { pos: 1, rgb: hexToRgbTuple(colorA) }
+    ], t, false);
+}
+
+function applyGradientToSelection(config) {
+    if (selectedIndices.length === 0) {
+        return false;
+    }
+
+    const n = selectedIndices.length;
+
+    selectedIndices.forEach((charIndex, k) => {
+        const t = n <= 1 ? 0 : k / (n - 1);
+        let rgb;
+
+        switch (config.type) {
+            case GRADIENT_TYPES.RAINBOW:
+                rgb = sampleRainbow(t, config.handles[0]);
+                break;
+            case GRADIENT_TYPES.TWO_COLOR:
+            case GRADIENT_TYPES.THREE_COLOR:
+                rgb = sampleWeightedLinear(config.colors, config.handles, t);
+                break;
+            case GRADIENT_TYPES.OUTER_MIDDLE:
+                rgb = sampleOuterMiddle(
+                    config.colors[0],
+                    config.colors[1],
+                    t,
+                    config.handles[0]
+                );
+                break;
+            default:
+                return;
+        }
+
+        const style = ensureStyle(charIndex);
+        const hex = rgbTupleToHex(rgb);
+
+        if (outlineEditMode) {
+            style.outline = true;
+            style.outlineColor = hex;
+        } else {
+            style.color = hex;
+        }
+    });
+
+    renderHighlights();
+    selectionLocked ? showSelectionText() : showFullText();
+    return true;
 }
 
 function selectionStyleState(prop) {
@@ -2456,6 +2608,12 @@ document.addEventListener(
                 "menu-closed"
             );
 
+            if (
+                panel.classList.contains("color-panel-wrap")
+            ) {
+                panel.style.removeProperty("transform");
+            }
+
             panel.setAttribute(
                 "aria-hidden",
                 "true"
@@ -2534,6 +2692,29 @@ document.addEventListener(
             panel.classList.remove(
                 "menu-closed"
             );
+
+            if (
+                panel.classList.contains("color-panel-wrap")
+            ) {
+                panel.style.setProperty(
+                    "transform",
+                    window.matchMedia("(max-width: 600px)").matches
+                        ? "none"
+                        : "translateX(var(--offset-x)) translateY(var(--offset-y)) scaleY(1)",
+                    "important"
+                );
+            }
+
+           if (panel.classList.contains("color-panel-wrap")) {
+    panel.addEventListener("transitionend", function onOpenEnd(e) {
+        if (e.target === panel && e.propertyName === "transform") {
+            panel.removeEventListener("transitionend", onOpenEnd);
+            window.dispatchEvent(new Event("gradient-layout"));
+        }
+    });
+    // fallback caso a transição não dispare (ex: reduced motion)
+    setTimeout(() => window.dispatchEvent(new Event("gradient-layout")), 350);
+}
 
             panel.setAttribute(
                 "aria-hidden",
@@ -2642,6 +2823,31 @@ document.addEventListener(
                     "color-opacity-value"
                 );
 
+            const colorPanel =
+                document.getElementById(
+                    "color-panel-wrap"
+                );
+
+            const gradientPill =
+                document.getElementById(
+                    "gradient-pill"
+                );
+
+            const gradientPresets =
+                document.getElementById(
+                    "gradient-presets"
+                );
+
+            const gradientStopColors =
+                document.getElementById(
+                    "gradient-stop-colors"
+                );
+
+            const modeButtons =
+                document.querySelectorAll(
+                    "[data-color-mode]"
+                );
+
             const topBox =
                 document.querySelector(
                     ".aside-top-right"
@@ -2663,6 +2869,16 @@ document.addEventListener(
 
             let syncingFromSelection =
                 false;
+
+            let gradientConfig = {
+                type: GRADIENT_TYPES.RAINBOW,
+                colors: ["#ff0000", "#0000ff", "#00ff00"],
+                handles: [0.04]
+            };
+
+            let activeGradientStop = 0;
+
+            let gradientPointerId = null;
 
             function hsvToRgb(
                 h,
@@ -2920,6 +3136,25 @@ document.addEventListener(
                     return;
                 }
 
+                if (
+                    colorPanel &&
+                    colorPanel.dataset.colorMode === "gradient" &&
+                    gradientConfig.type !== GRADIENT_TYPES.RAINBOW
+                ) {
+                    gradientConfig.colors[activeGradientStop] = hex;
+                    renderGradientStopColors();
+                    renderGradientPill();
+                    applyGradientToSelection(gradientConfig);
+                    return;
+                }
+
+                if (
+                    colorPanel &&
+                    colorPanel.dataset.colorMode === "gradient"
+                ) {
+                    return;
+                }
+
                 const outlineMode =
                     outlineEditMode;
 
@@ -3007,6 +3242,276 @@ document.addEventListener(
                     commit
                 );
             }
+
+            function gradientColors() {
+                if (gradientConfig.type === GRADIENT_TYPES.RAINBOW) {
+                    return [];
+                }
+
+                return gradientConfig.colors;
+            }
+
+function renderGradientStopColors() {
+    if (!gradientStopColors) {
+        return;
+    }
+
+    gradientStopColors.innerHTML = "";
+    gradientColors().forEach((color, index) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "color-circle gradient-stop-chip"; // reaproveita o .color-circle
+        chip.style.backgroundColor = color;
+        chip.classList.toggle("is-active", index === activeGradientStop);
+        chip.dataset.stopIndex = index;
+        chip.setAttribute("aria-label", `Edit gradient color ${index + 1}`);
+        gradientStopColors.appendChild(chip);
+    });
+
+    const footer = document.querySelector(".color-footer");
+    if (footer && gradientStopColors.parentElement !== footer) {
+        footer.insertBefore(gradientStopColors, colorHexInput);
+    }
+}
+
+            function renderGradientPill() {
+                if (!gradientPill) {
+                    return;
+                }
+
+                const colors = gradientColors();
+                const slices = 48;
+                gradientPill.innerHTML = "";
+
+                for (let i = 0; i < slices; i++) {
+                    const t = i / (slices - 1);
+                    let rgb;
+
+                    if (gradientConfig.type === GRADIENT_TYPES.RAINBOW) {
+                        rgb = sampleRainbow(t, gradientConfig.handles[0]);
+                    } else if (gradientConfig.type === GRADIENT_TYPES.OUTER_MIDDLE) {
+                        rgb = sampleOuterMiddle(
+                            colors[0],
+                            colors[1],
+                            t,
+                            gradientConfig.handles[0]
+                        );
+                    } else {
+                        rgb = sampleWeightedLinear(
+                            colors,
+                            gradientConfig.handles,
+                            t
+                        );
+                    }
+
+                    const slice = document.createElement("div");
+                    slice.className = "gradient-slice";
+                    slice.style.backgroundColor = rgbTupleToHex(rgb);
+                    gradientPill.appendChild(slice);
+                }
+
+                gradientConfig.handles.forEach((position, index) => {
+                    const handle = document.createElement("button");
+                    handle.type = "button";
+                    handle.className = "gradient-handle";
+                    handle.style.left = `${position * 100}%`;
+                    handle.dataset.handleIndex = index;
+                    handle.setAttribute("aria-label", "Move gradient handle");
+                    gradientPill.appendChild(handle);
+                });
+            }
+
+            function setGradientType(type) {
+                gradientConfig.type = type;
+                activeGradientStop = 0;
+
+                if (colorPanel) {
+                    colorPanel.classList.toggle(
+                        "rainbow-mode",
+                        type === GRADIENT_TYPES.RAINBOW
+                    );
+                }
+
+                if (type === GRADIENT_TYPES.TWO_COLOR || type === GRADIENT_TYPES.OUTER_MIDDLE) {
+                    gradientConfig.colors = [colorHexInput.value || "#ff33cc", "#ffffff"];
+                } else if (type === GRADIENT_TYPES.THREE_COLOR) {
+                    gradientConfig.colors = ["#ff0000", colorHexInput.value || "#ff33cc", "#0000ff"];
+                } else {
+                    gradientConfig.colors = ["#ff0000", "#00ff00", "#0000ff"];
+                }
+
+                if (type === GRADIENT_TYPES.THREE_COLOR) {
+                    gradientConfig.handles = [0.33, 0.67];
+                } else {
+                    gradientConfig.handles = [0.5];
+                }
+
+                renderGradientPill();
+                renderGradientStopColors();
+                syncGradientLayout();
+                applyGradientToSelection(gradientConfig);
+            }
+
+            function syncGradientLayout() {
+                const stylePanel = document.querySelector(
+                    ".aside-bottom-right"
+                );
+
+                if (!colorPanel || !stylePanel) {
+                    return;
+                }
+
+                if (
+                    window.matchMedia("(max-width: 600px)").matches ||
+                    colorPanel.dataset.colorMode !== "gradient"
+                ) {
+                    stylePanel.style.top = "";
+                    stylePanel.style.bottom = "";
+                    return;
+                }
+
+                stylePanel.style.top = `${
+                    colorPanel.offsetTop +
+                    colorPanel.offsetHeight +
+                    20
+                }px`;
+                stylePanel.style.bottom = "auto";
+            }
+
+            window.addEventListener(
+                "gradient-layout",
+                syncGradientLayout
+            );
+
+            function setColorMode(mode) {
+                if (!colorPanel) {
+                    return;
+                }
+
+                colorPanel.dataset.colorMode = mode;
+                colorPanel.classList.toggle(
+                    "rainbow-mode",
+                    mode === "gradient" &&
+                    gradientConfig.type === GRADIENT_TYPES.RAINBOW
+                );
+                modeButtons.forEach(button => {
+                    const active = button.dataset.colorMode === mode;
+                    button.classList.toggle("is-active", active);
+                    button.setAttribute("aria-selected", active ? "true" : "false");
+                });
+
+                if (mode === "gradient") {
+                    renderGradientPill();
+                    renderGradientStopColors();
+                }
+
+                syncGradientLayout();
+            }
+
+            modeButtons.forEach(button => {
+                button.addEventListener("click", () => {
+                    setColorMode(button.dataset.colorMode);
+                });
+            });
+
+            if (gradientPresets) {
+                gradientPresets.addEventListener("click", e => {
+                    const button = e.target.closest("[data-gradient-type]");
+
+                    if (!button) {
+                        return;
+                    }
+
+                    setGradientType(button.dataset.gradientType);
+                    if (selectedIndices.length > 0) {
+                        pushHistory();
+                    }
+                });
+            }
+
+            if (gradientStopColors) {
+                gradientStopColors.addEventListener("click", e => {
+                    const chip = e.target.closest("[data-stop-index]");
+
+                    if (!chip) {
+                        return;
+                    }
+
+                    activeGradientStop = Number(chip.dataset.stopIndex);
+                    renderGradientStopColors();
+
+                    const color = gradientConfig.colors[activeGradientStop];
+                    syncingFromSelection = true;
+                    setFromHex(color, false);
+                    syncingFromSelection = false;
+                });
+            }
+
+            if (gradientPill) {
+                gradientPill.addEventListener("pointerdown", e => {
+                    const handle = e.target.closest(".gradient-handle");
+
+                    if (!handle) {
+                        return;
+                    }
+
+                    gradientPointerId = e.pointerId;
+                    if (
+                        typeof gradientPill.setPointerCapture === "function"
+                    ) {
+                        try {
+                            gradientPill.setPointerCapture(e.pointerId);
+                        } catch {
+                        }
+                    }
+                    const handleIndex = Number(handle.dataset.handleIndex);
+
+                    const updateHandle = event => {
+                        const rect = gradientPill.getBoundingClientRect();
+                        let position = (event.clientX - rect.left) / rect.width;
+                        position = Math.max(0.04, Math.min(0.96, position));
+
+                        const previous = gradientConfig.handles[handleIndex - 1];
+                        const next = gradientConfig.handles[handleIndex + 1];
+                        if (previous !== undefined) position = Math.max(previous + 0.04, position);
+                        if (next !== undefined) position = Math.min(next - 0.04, position);
+
+                        gradientConfig.handles[handleIndex] = position;
+                        renderGradientPill();
+                        applyGradientToSelection(gradientConfig);
+                    };
+
+                    const finishHandle = event => {
+                        if (event.pointerId !== gradientPointerId) return;
+                        gradientPill.removeEventListener("pointermove", updateHandle);
+                        gradientPill.removeEventListener("pointerup", finishHandle);
+                        gradientPill.removeEventListener("pointercancel", finishHandle);
+                        gradientPointerId = null;
+                        pushHistory();
+                    };
+
+                    gradientPill.addEventListener("pointermove", updateHandle);
+                    gradientPill.addEventListener("pointerup", finishHandle);
+                    gradientPill.addEventListener("pointercancel", finishHandle);
+                    e.preventDefault();
+                });
+            }
+
+            if (gradientPresets) {
+                const syncGradientPresetState = () => {
+                    gradientPresets.querySelectorAll("[data-gradient-type]").forEach(button => {
+                        const disabled = selectedIndices.length === 0;
+                        button.setAttribute("aria-disabled", disabled ? "true" : "false");
+                        button.classList.toggle("is-disabled", disabled);
+                    });
+                };
+
+                onSelectionSync(syncGradientPresetState);
+                syncGradientPresetState();
+            }
+
+            setColorMode("solid");
+            renderGradientPill();
 
             function syncColorPickerFromSelection() {
                 const outlineMode =
