@@ -1409,6 +1409,7 @@ body:not(.menus-initialized) .aside-bottom-right {
         left: 43px;
         width: 343px;
         --box-w: 343px;
+        --box-h: 340px;
         transform: translateX(-170px) translateY(0) scaleY(1);
     }
 
@@ -1520,6 +1521,8 @@ body:not(.menus-initialized) .aside-bottom-right {
     .color-panel-wrap {
         --box-w: 100%;
         --box-h: 300px;
+        width: min(100%, 300px);
+        margin: 0 auto;
     }
 
     .aside-bottom-right {
