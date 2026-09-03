@@ -1,23 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Nullscape Lobby Title Generator | Roblox Rich Text Compiler</title>
-    <meta name="description" content="Create custom Nullscape lobby titles with fonts, colors, letter-by-letter gradients, and outlines. Works with any Roblox game that supports rich text — copy the tag and paste it straight in.">
+    <meta name="description"
+        content="Create custom Nullscape lobby titles with fonts, colors, letter-by-letter gradients, and outlines. Works with any Roblox game that supports rich text — copy the tag and paste it straight in.">
     <link rel="canonical" href="https://onlygabydev.github.io/Roblox-rich-text-compiler/">
-    <link rel="icon" href="./images/favicon.png" type="image/x-icon">
+    <link rel="icon" href="./favicon.png" type="image/png">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="Nullscape Lobby Title Generator | Roblox Rich Text Compiler">
-    <meta property="og:description" content="Create custom Nullscape lobby titles with fonts, colors, gradients, and outlines. Works with any Roblox game that supports rich text.">
+    <meta property="og:description"
+        content="Create custom Nullscape lobby titles with fonts, colors, gradients, and outlines. Works with any Roblox game that supports rich text.">
     <meta property="og:url" content="https://onlygabydev.github.io/Roblox-rich-text-compiler/">
     <meta property="og:image" content="https://onlygabydev.github.io/Roblox-rich-text-compiler/images/favicon.png">
 
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Nullscape Lobby Title Generator | Roblox Rich Text Compiler">
-    <meta name="twitter:description" content="Create custom Nullscape lobby titles with fonts, colors, gradients, and outlines. Works with any Roblox game that supports rich text.">
+    <meta name="twitter:description"
+        content="Create custom Nullscape lobby titles with fonts, colors, gradients, and outlines. Works with any Roblox game that supports rich text.">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,7 +53,9 @@
             <section class="first-section">
                 <div class="text-editor-container">
 
-                    <h1 class="text-editor-title">Name your lobby.<button type="button" class="how-to-use" id="how-to-use-trigger" aria-haspopup="dialog" aria-controls="how-to-use-modal" aria-label="How to use">?</button></h1>
+                    <h1 class="text-editor-title">Name your lobby.<button type="button" class="how-to-use"
+                            id="how-to-use-trigger" aria-haspopup="dialog" aria-controls="how-to-use-modal"
+                            aria-label="How to use">?</button></h1>
                     <div class="text-editor-wrap">
                         <div id="editor-highlight-overlay" class="text-editor-highlight-overlay" aria-hidden="true">
                         </div>
@@ -83,7 +89,9 @@
                 </div>
             </section>
             <footer class="page-footer">
-                <p>Created by <a href="https://github.com/OnlyGabyDev" class="redirect-link">GabyDev!</a>(AKA <a href="https://www.roblox.com/users/114553410/profile" class="redirect-link">dogezineo/foxybryt)</a></p>
+                <p>Created by <a href="https://github.com/OnlyGabyDev" class="redirect-link">GabyDev!</a>(AKA <a
+                        href="https://www.roblox.com/users/114553410/profile"
+                        class="redirect-link">dogezineo/foxybryt)</a></p>
             </footer>
         </main>
         <aside class="aside">
@@ -109,8 +117,10 @@
                         <div class="color-header">
                             <span class="color-label">Color picker</span>
                             <div class="color-mode-toggle" role="tablist" aria-label="Color mode">
-                                <button type="button" class="color-mode-button is-active" id="solid-mode-button" data-color-mode="solid" role="tab" aria-selected="true">Solid</button>
-                                <button type="button" class="color-mode-button" id="gradient-mode-button" data-color-mode="gradient" role="tab" aria-selected="false">Gradient</button>
+                                <button type="button" class="color-mode-button is-active" id="solid-mode-button"
+                                    data-color-mode="solid" role="tab" aria-selected="true">Solid</button>
+                                <button type="button" class="color-mode-button" id="gradient-mode-button"
+                                    data-color-mode="gradient" role="tab" aria-selected="false">Gradient</button>
                             </div>
                             <button type="button" class="outline-toggle" id="outline-toggle" aria-pressed="false"
                                 title="Toggle text outline">
@@ -140,7 +150,8 @@
                         </div>
                     </div>
                     <div class="opacity-wrap">
-                        <label class="opacity-vertical-label" for="color-opacity-input" id="color-opacity-label">Opacity</label>
+                        <label class="opacity-vertical-label" for="color-opacity-input"
+                            id="color-opacity-label">Opacity</label>
                         <input id="color-opacity-input" class="color-opacity-slider" type="range" min="0" max="100"
                             step="1" value="100" aria-label="Text opacity">
                         <span id="color-opacity-value" class="color-opacity-value">100%</span>
@@ -153,10 +164,14 @@
                     </div>
                     <div class="gradient-stop-colors" id="gradient-stop-colors" aria-label="Gradient colors"></div>
                     <div class="gradient-presets" id="gradient-presets" aria-label="Gradient presets">
-                        <button type="button" class="style-button gradient-preset" data-gradient-type="rainbow" title="Rainbow">Rainbow</button>
-                        <button type="button" class="style-button gradient-preset" data-gradient-type="two-color" title="Two color">2 Color</button>
-                        <button type="button" class="style-button gradient-preset" data-gradient-type="three-color" title="Three color">3 Color</button>
-                        <button type="button" class="style-button gradient-preset" data-gradient-type="outer-middle" title="Outer to middle">Outer</button>
+                        <button type="button" class="style-button gradient-preset" data-gradient-type="rainbow"
+                            title="Rainbow">Rainbow</button>
+                        <button type="button" class="style-button gradient-preset" data-gradient-type="two-color"
+                            title="Two color">2 Color</button>
+                        <button type="button" class="style-button gradient-preset" data-gradient-type="three-color"
+                            title="Three color">3 Color</button>
+                        <button type="button" class="style-button gradient-preset" data-gradient-type="outer-middle"
+                            title="Outer to middle">Outer</button>
                     </div>
                     <div class="gradient-pill" id="gradient-pill" aria-label="Gradient controls"></div>
                 </div>
@@ -210,7 +225,8 @@
 
                 <h2 id="how-to-use-modal-title" class="modal-title">Shortcuts</h2>
                 <p>Use the <strong>Arrow keys</strong> to move the target letter indicator.</p>
-                <p>Hold <strong>Shift</strong> and press <strong>Arrow</strong> to add more letters into the selection</p>
+                <p>Hold <strong>Shift</strong> and press <strong>Arrow</strong> to add more letters into the selection
+                </p>
                 <p>Hold <strong>Ctrl/Cmd</strong> and click to select multiple non-adjacent letters.</p>
                 <p>Press <strong>Ctrl+Q</strong> to clear the selection.</p>
             </div>
