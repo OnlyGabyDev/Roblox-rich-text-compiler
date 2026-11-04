@@ -244,6 +244,24 @@ main {
 }
 
 /*-------------Styled character spans--------------- */
+/* These spans preview the in-game result, so they skip the site-wide glow
+   and serif font from the * rule. A chosen font is set inline and wins. */
+:root {
+    /* Visible <stroke> thickness outside the glyph, relative to font size. */
+    --roblox-stroke-thickness: 0.08em;
+}
+
+.styled-char,
+.styled-char *,
+.editor-cell {
+    text-shadow: none;
+}
+
+.styled-char,
+.styled-char * {
+    font-family: inherit;
+}
+
 .styled-char {
     white-space: pre;
     position: relative;
@@ -256,8 +274,56 @@ main {
     font-family: inherit;
     color: inherit;
     text-decoration: none;
-    -webkit-text-stroke-width: 0.6px;
-    paint-order: stroke fill;
+}
+
+/* 1px SVG whose bottom sits on the baseline right before the glyphs (a
+   zero-size SVG isn't rendered at all). The negative margin keeps it from
+   taking space, so its text lines up with the HTML text and is painted
+   underneath it. The stroke is centred on the glyph edge, so twice the
+   thickness leaves exactly the thickness visible outside, like Roblox. */
+.outline-stroke {
+    width: 1px;
+    height: 1px;
+    margin-right: -1px;
+    overflow: visible;
+    vertical-align: baseline;
+    pointer-events: none;
+    /* All strokes go under all letters, so a thick stroke never covers the
+       neighbouring glyph (same layering as in game). */
+    position: relative;
+    z-index: -1;
+}
+
+/* Keeps the strokes above the preview's own background. The editor overlay
+   is already its own layer (absolute + z-index). */
+.preview-text {
+    isolation: isolate;
+}
+
+.outline-stroke .outline-stroke-line {
+    fill: none;
+    stroke-width: calc(var(--roblox-stroke-thickness) * 2);
+    stroke-miterlimit: 4;
+    white-space: pre;
+}
+
+/* Glyph-shaped hole in the stroke mask (used when the letters fade). */
+.outline-stroke .outline-stroke-hole {
+    fill: #000;
+    stroke: none;
+    white-space: pre;
+}
+
+/* Letter transparency applies to the fill only when there is an outline;
+   the underline/strikethrough lines fade with the letters. */
+.styled-char-fill {
+    color: inherit;
+    opacity: var(--fill-opacity, 1);
+}
+
+.styled-char--underline::before,
+.styled-char--strikethrough::after {
+    opacity: var(--fill-opacity, 1);
 }
 
 .styled-char--bold {
@@ -428,7 +494,8 @@ main {
     z-index: 1;
     width: 190px;
     height: auto;
-    margin-right: 16px;
+    /* Leaves room for the opacity slider between the popup and the panel. */
+    margin-right: 48px;
     padding: 1rem 1.2rem;
     display: flex;
     flex-direction: column;
@@ -475,7 +542,7 @@ main {
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2.5px solid #2f0b69;
+    border: 2.5px solid rgba(139, 92, 255, 0.45);
     border-radius: 13px;
     background-color: #4a0d8336;
     cursor: pointer;
@@ -483,13 +550,15 @@ main {
 }
 
 .outline-join-option:hover {
+    border-color: rgba(139, 92, 255, 0.8);
     box-shadow: 0 0 0 1px rgba(115, 12, 233, 0.733), 0 0 25px rgba(115, 59, 219, 0.63);
 }
 
+/* Selected corner: filled like the active Solid/Gradient tab. */
 .outline-join-option[aria-pressed="true"] {
-    background-color: #8b5cff55;
-    border-color: #8b5cff;
-    box-shadow: 0 0 0 1px rgba(139, 92, 255, 0.8), 0 0 18px rgba(139, 92, 255, 0.55);
+    background-color: #8b5cff;
+    border-color: #e2d4ff;
+    box-shadow: 0 0 0 1px rgba(226, 212, 255, 0.5), 0 0 20px rgba(139, 92, 255, 0.9);
 }
 
 .outline-join-letter {
@@ -498,6 +567,17 @@ main {
     font-weight: 700;
     font-family: 'Fredoka', 'Nunito', sans-serif;
     color: rgb(254, 248, 255);
+    opacity: 0.5;
+    transition: opacity 0.2s ease;
+}
+
+.outline-join-option:hover .outline-join-letter {
+    opacity: 0.85;
+}
+
+.outline-join-option[aria-pressed="true"] .outline-join-letter {
+    opacity: 1;
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.75);
 }
 
 @media (max-width: 1100px) {
@@ -509,7 +589,7 @@ main {
         bottom: auto;
         width: 100%;
         margin: 0;
-        padding: 10px;
+        padding: 0 10px;
         border-radius: 14px;
         transform: none !important;
         transition: none !important;
@@ -1099,6 +1179,61 @@ body:not(.menus-initialized) .aside-bottom-right {
         0 0 15px pink;
 }
 
+/*-------------Footer: Discord username--------------- */
+.discord-line {
+    margin-top: 0.35rem;
+}
+
+.discord-copy {
+    position: relative;
+    display: inline-block;
+    margin-left: 0.25rem;
+    padding: 0.05rem 0.5rem;
+    border: 1px solid rgba(225, 105, 255, 0.9);
+    border-radius: 6px;
+    background: rgba(255, 51, 204, 0.15);
+    color: rgb(229, 145, 255);
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 4px rgba(255, 51, 204, 0.9);
+    box-shadow: 0 0 6px rgba(255, 51, 204, 0.5);
+    cursor: pointer;
+    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.discord-copy:hover,
+.discord-copy:focus-visible {
+    background: rgba(255, 51, 204, 0.3);
+    box-shadow: 0 0 10px rgba(255, 51, 204, 0.8);
+    transform: scale(1.05);
+}
+
+.discord-copy::after {
+    content: "Copied!";
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    padding: 0.15rem 0.45rem;
+    border: 1px solid rgba(105, 35, 255, 0.8);
+    border-radius: 6px;
+    background: rgba(20, 4, 40, 0.97);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 4px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.discord-copy.is-copied::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
 @media (max-width: 1100px) {
 
     .aside-left-full,
@@ -1531,117 +1666,6 @@ body:not(.menus-initialized) .aside-bottom-right {
     }
 }
 
-@media (max-width: 600px) {
-    .wrapper {
-        position: static;
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        justify-content: flex-start;
-        width: 100%;
-        height: auto;
-        min-height: 100vh;
-        padding: 1rem;
-        gap: 1.5rem;
-        transform: none;
-    }
-
-    main {
-        position: static;
-        order: 1;
-        flex: 0 0 auto;
-        width: 100%;
-        max-width: none;
-        height: auto;
-        min-height: 0;
-        margin: 0;
-    }
-
-    .text-editor-wrap {
-        width: 100%;
-    }
-
-    .hidden-display-view {
-        width: 100%;
-    }
-
-    .text-editor {
-        touch-action: none;
-        user-select: none;
-    }
-
-    .button-row {
-        gap: 0.75rem;
-    }
-
-    .style-button,
-    .copy-button {
-        padding: 0.7rem 1rem;
-    }
-
-    .aside {
-        position: static;
-        order: 2;
-        width: 100%;
-        height: auto;
-        min-width: 0;
-        margin: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-    }
-
-    .aside-right {
-        position: static;
-        width: 100%;
-        min-width: 0;
-        max-width: none;
-        height: auto;
-        margin: 0;
-        gap: 1rem;
-    }
-
-    .color-panel-wrap,
-    .aside-left-full,
-    .aside-bottom-right {
-        position: static;
-        width: 100%;
-        min-width: 0;
-        max-width: none;
-        transform: none;
-    }
-
-    .color-panel-wrap {
-        --box-w: 100%;
-        --box-h: 300px;
-        width: min(100%, 300px);
-        margin: 0 auto;
-    }
-
-    .aside-bottom-right {
-        --box-w: 100%;
-        width: 100%;
-    }
-
-    .aside-left-full {
-        width: 100%;
-        min-width: 0;
-        max-width: none;
-        height: 400px;
-    }
-
-    .page-footer {
-        position: static;
-        order: 3;
-        width: 100%;
-        padding: 0.5rem 0 1rem;
-    }
-
-    .color-panel-wrap.menu-closed {
-        display: none !important;
-    }
-}
-
 @media (min-width: 1361px) and (max-width: 1500px) {
     .wrapper {
         position: relative;
@@ -1745,16 +1769,18 @@ body:not(.menus-initialized) .aside-bottom-right {
     z-index: 2;
 }
 
+/* Sits under the slider so it never runs into the outline corner popup. */
 .opacity-vertical-label {
     position: absolute;
-    top: -25px;
-    left: -10px;
-    width: 45px;
+    top: 280px;
+    left: -13px;
+    width: 50px;
     font-family: monospace;
     font-size: 0.65rem;
+    line-height: 1.15;
     color: #eee;
     text-align: center;
-    white-space: nowrap;
+    white-space: normal;
 }
 
 .color-panel-wrap > .opacity-wrap .color-opacity-slider {
@@ -1857,22 +1883,456 @@ body:not(.menus-initialized) .aside-bottom-right {
     box-shadow: none;
 }
 
-@media (max-width: 600px) {
-    .color-panel-wrap {
-        position: relative;
+/*-------------Mobile & portrait tablets--------------- */
+/* Stacked layout: sticky editor on top, one panel at a time below it.
+   Phones held sideways get two columns (see the next block).
+   Keep the query in sync with MOBILE_LAYOUT_QUERY in script.js. */
+@media (max-width: 600px),
+(max-width: 1100px) and (orientation: portrait),
+(max-width: 1100px) and (max-height: 500px) and (orientation: landscape) {
+
+    /* Let the document scroll instead of <body>, so sticky positioning and
+       the mobile browser bars behave normally. */
+    html,
+    body {
+        height: auto;
+        min-height: 100%;
     }
 
-    .color-panel-wrap > .opacity-wrap {
-        top: 56px;
-        left: -30px;
+    html {
+        background: #000;
     }
 
+    body {
+        overflow-x: clip;
+        background: none;
+    }
+
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(to bottom, #120129, #000000);
+        pointer-events: none;
+    }
+
+    .wrapper {
+        position: static;
+        top: auto;
+        left: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        width: 100%;
+        max-width: 640px;
+        height: auto;
+        min-height: 100vh;
+        min-height: 100svh;
+        margin: 0 auto;
+        padding: 0 12px 12px;
+        gap: 14px;
+        transform: none;
+    }
+
+    main {
+        display: contents;
+    }
+
+    /* Editor block: stays on screen while the panels below scroll. */
+    .first-section {
+        order: 1;
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        margin: 0 -12px;
+        padding: 12px 12px 12px;
+        gap: 10px;
+        background: linear-gradient(to bottom, #120129, #0e0122);
+    }
+
+    .first-section::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        height: 14px;
+        background: linear-gradient(to bottom, rgba(14, 1, 34, 0.95), rgba(14, 1, 34, 0));
+        pointer-events: none;
+    }
+
+    .text-editor-title {
+        font-size: 1.75rem;
+        margin: 0;
+    }
+
+    .text-editor-wrap {
+        width: 100%;
+        margin: 0.4rem 0 0.3rem;
+    }
+
+    .hidden-display-view {
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+    }
+
+    .preview-text {
+        margin: 0.2rem 0;
+        font-size: 1.05rem;
+    }
+
+    .preview-text--truncated::after {
+        background: linear-gradient(to right, transparent, #0f0124 35%);
+    }
+
+    .text-editor {
+        touch-action: none;
+        user-select: none;
+    }
+
+    .button-row {
+        width: 100%;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .button-row > .style-button,
+    .button-row > .copy-button {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 44px;
+        padding: 0.7rem 0.25rem;
+    }
+
+    .button-row > .style-button[aria-expanded="true"] {
+        background-color: #8b5cff55;
+        border-color: #8b5cff;
+        box-shadow: 0 0 0 1px rgba(139, 92, 255, 0.8), 0 0 14px rgba(139, 92, 255, 0.55);
+    }
+
+    .page-footer {
+        order: 3;
+        position: static;
+        left: auto;
+        bottom: auto;
+        width: 100%;
+        margin-top: auto;
+        padding: 12px 0 4px;
+        transform: none;
+        font-size: 0.85rem;
+    }
+
+    /*-------- Panels --------*/
+    .aside {
+        order: 2;
+        position: static;
+        width: 100%;
+        height: auto;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .aside.aside-left {
+        display: none;
+    }
+
+    .aside-right {
+        position: static;
+        top: auto;
+        right: auto;
+        left: auto;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        gap: 14px;
+    }
+
+    .color-panel-wrap,
+    .aside-left-full,
+    .aside-bottom-right,
     .color-panel-wrap:not(.menu-closed) {
+        position: static;
+        top: auto;
+        right: auto;
+        bottom: auto;
+        left: auto;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
         transform: none !important;
         transition: none !important;
     }
 
-    .color-panel-wrap[data-color-mode="gradient"] .aside-top-right {
-        min-height: 300px;
+    .color-panel-wrap.menu-closed,
+    .aside-left-full.menu-closed,
+    .aside-bottom-right.menu-closed {
+        display: none !important;
+    }
+
+    /* Style panel */
+    .aside-bottom-right,
+    .aside-bottom-right.box {
+        width: 100%;
+        height: auto;
+        min-height: 0;
+    }
+
+    /* Font panel: two columns so more fonts fit on screen. */
+    .aside-left-full,
+    .aside-left-full.box {
+        height: min(62vh, 460px);
+        max-height: none;
+    }
+
+    .font-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        align-content: start;
+    }
+
+    .font-option {
+        padding: 0.6rem 0.7rem;
+    }
+
+    .font-option-preview {
+        font-size: 1.1rem;
+    }
+
+    /* Color panel: one card holding every color control. */
+    .color-panel-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px;
+        border: 1px solid rgba(105, 35, 255, 0.8);
+        border-radius: 14px;
+        background: rgba(28, 6, 54, 0.9);
+        box-shadow: 0 0 0 1px rgba(105, 35, 255, 0.8), 0 0 10px rgba(116, 24, 255, 0.7);
+    }
+
+    .color-panel-wrap .aside-top-right.box {
+        order: 1;
+        height: auto;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .color-header {
+        margin-bottom: 10px;
+    }
+
+    .color-label {
+        display: none;
+    }
+
+    .color-mode-button {
+        padding: 7px 14px;
+        font-size: 0.85rem;
+    }
+
+    .outline-toggle-box {
+        width: 20px;
+        height: 20px;
+    }
+
+    .outline-toggle-label {
+        font-size: 0.85rem;
+    }
+
+    .color-picker {
+        flex: 0 0 auto;
+    }
+
+    .picker-main {
+        height: clamp(170px, 46vw, 240px);
+    }
+
+    .hue-wrap {
+        flex-basis: 40px;
+        width: 40px;
+    }
+
+    /* Outline corner options sit under the picker when outline is on. */
+    .outline-join-popup {
+        order: 2;
+        display: none;
+    }
+
+    .outline-join-popup--open {
+        display: flex;
+        max-height: none;
+        margin: 0;
+        padding: 10px;
+        gap: 8px;
+    }
+
+    .outline-join-popup--open::before {
+        content: "Outline corners";
+        font-size: 0.85rem;
+        text-align: left;
+    }
+
+    .outline-join-option {
+        height: 44px;
+    }
+
+    .color-footer {
+        order: 3;
+    }
+
+    .color-circle {
+        width: 32px;
+        height: 32px;
+    }
+
+    .color-hex-input {
+        min-width: 0;
+        padding: 8px 10px;
+        font-size: 16px;
+    }
+
+    .color-panel-wrap > .opacity-wrap {
+        order: 4;
+        position: static;
+        top: auto;
+        left: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 0 0 auto;
+        width: 100%;
+        height: auto;
+    }
+
+    .opacity-vertical-label {
+        position: static;
+        flex: 0 0 auto;
+        width: auto;
+        line-height: normal;
+        white-space: nowrap;
+        font-family: inherit;
+        font-size: 0.85rem;
+        text-align: left;
+        color: inherit;
+    }
+
+    .color-panel-wrap > .opacity-wrap .color-opacity-slider {
+        position: static;
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+        height: 6px;
+        transform: none;
+    }
+
+    .color-panel-wrap > .opacity-wrap .color-opacity-slider::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+        margin-top: -8px;
+    }
+
+    .color-panel-wrap > .opacity-wrap .color-opacity-slider::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+    }
+
+    .gradient-presets {
+        order: 5;
+    }
+
+    .gradient-preset {
+        padding: 0.7rem 0.25rem;
+        font-size: 0.8rem;
+    }
+
+    .gradient-pill {
+        order: 6;
+        margin: 4px 0 6px;
+    }
+
+    /* Wider touch area for the gradient handles. */
+    .gradient-handle::before {
+        content: "";
+        position: absolute;
+        inset: -8px -12px;
     }
 }
+
+/* Phones held sideways: editor pinned on the left, panels on the right. */
+@media (max-width: 1100px) and (max-height: 500px) and (orientation: landscape) {
+    .wrapper {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        column-gap: 20px;
+        row-gap: 0;
+        max-width: 1000px;
+        padding: 0 16px;
+    }
+
+    main {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        position: sticky;
+        top: 0;
+        left: auto;
+        width: auto;
+        max-width: none;
+        height: 100vh;
+        height: 100svh;
+        min-height: 0;
+        margin: 0;
+        padding: 12px 0 8px;
+    }
+
+    .first-section {
+        position: static;
+        margin: 0;
+        padding: 0;
+        background: none;
+    }
+
+    .first-section::after {
+        display: none;
+    }
+
+    .text-editor-title {
+        font-size: 1.45rem;
+    }
+
+    .page-footer {
+        margin-top: auto;
+        padding-top: 8px;
+        font-size: 0.78rem;
+    }
+
+    .aside {
+        padding: 12px 0;
+    }
+
+    .aside-left-full,
+    .aside-left-full.box {
+        height: calc(100vh - 24px);
+        height: calc(100svh - 24px);
+    }
+
+    .picker-main {
+        height: clamp(130px, 40vh, 200px);
+    }
+}
+

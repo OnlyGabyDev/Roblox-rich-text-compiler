@@ -6,6 +6,16 @@ const copyButton = document.getElementById("copy-button");
 const maxLength = 35;
 const displayView = document.getElementById("display-view");
 
+// Phone/tablet layout. Keep in sync with the media query in style.css.
+const MOBILE_LAYOUT_QUERY =
+    "(max-width: 600px), " +
+    "(max-width: 1100px) and (orientation: portrait), " +
+    "(max-width: 1100px) and (max-height: 500px) and (orientation: landscape)";
+
+function isMobileLayout() {
+    return window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
+}
+
 let selectedIndices = [];
 let selectionLocked = false;
 let outlineEditMode = false;
@@ -382,56 +392,7 @@ function hexToRgba(hex, alpha) {
 }
 
 
-function outlineShadowLayers(
-    color,
-    width,
-    join
-) {
-    const w = width;
-
-    const cardinal = [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1]
-    ];
-
-    const diagonal = [
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1]
-    ];
-
-    let dirs = cardinal;
-    let diagDist = w;
-
-    if (join === "miter") {
-        dirs = cardinal.concat(diagonal);
-        diagDist = w * 1.1;
-    } else if (join === "bevel") {
-        dirs = cardinal.concat(diagonal);
-        diagDist = w * 0.55;
-    }
-
-    return dirs
-        .map(([dx, dy]) => {
-            const isDiagonal =
-                dx !== 0 && dy !== 0;
-
-            const dist = isDiagonal
-                ? diagDist
-                : w;
-
-            const x = (dx * dist).toFixed(2);
-            const y = (dy * dist).toFixed(2);
-
-            return `${x}px ${y}px 0 ${color}`;
-        })
-        .join(",");
-}
-
-function styleInlineCss(style) {
+function styleInlineCss(style, fadeFillOnly = false) {
     if (!style) {
         return "";
     }
@@ -450,13 +411,13 @@ function styleInlineCss(style) {
         );
     }
 
-    if (
-        typeof style.opacity ===
-        "number" &&
-        style.opacity < 1
-    ) {
+    if (hasFillFade(style)) {
+        // With an outline only the letters fade: <stroke> has its own
+        // transparency in Roblox, so a fully transparent text keeps it.
         rules.push(
-            `opacity:${style.opacity}`
+            fadeFillOnly
+                ? `--fill-opacity:${style.opacity}`
+                : `opacity:${style.opacity}`
         );
     }
 
@@ -464,39 +425,63 @@ function styleInlineCss(style) {
 }
 
 
-function outlineInlineCss(style) {
+const STROKE_JOINS = ["round", "bevel", "miter"];
+
+let strokeMaskSeq = 0;
+
+function hasFillFade(style) {
+    return (
+        !!style &&
+        typeof style.opacity === "number" &&
+        style.opacity < 1
+    );
+}
+
+// Roblox draws <stroke> outside the glyphs with real corner joins (round by
+// default, or bevel/miter). CSS can't set joins on HTML text, so the outline
+// is an SVG copy of the same glyphs, drawn under the text. Its size comes
+// from --roblox-stroke-thickness in style.css.
+function outlineSvgHtml(escaped, style) {
     if (!style || !style.outline) {
         return "";
     }
 
-    const oc =
-        style.outlineColor ||
-        "#000000";
-
-    const outlineOpacity =
-        typeof style.outlineOpacity ===
-            "number"
+    const opacity =
+        typeof style.outlineOpacity === "number"
             ? style.outlineOpacity
             : 1;
 
-    const join =
-        style.outlineJoin ||
-        "round";
+    const color = hexToRgba(
+        style.outlineColor || "#000000",
+        opacity
+    );
 
-    const rgba =
-        hexToRgba(
-            oc,
-            outlineOpacity
-        );
+    const join = STROKE_JOINS.includes(style.outlineJoin)
+        ? style.outlineJoin
+        : "round";
+
+    // The SVG stroke is centred on the glyph edge. An opaque letter hides
+    // the inner half; when the letter is see-through, a mask cuts the
+    // glyph shape out of the stroke so only the outside part shows, which
+    // gives hollow text at 100% transparency.
+    let mask = "";
+    let maskRef = "";
+
+    if (hasFillFade(style)) {
+        const id = `stroke-mask-${++strokeMaskSeq}`;
+        mask =
+            `<mask id="${id}" maskUnits="userSpaceOnUse" x="-500" y="-500" width="10000" height="1000">` +
+            `<rect x="-500" y="-500" width="10000" height="1000" fill="#fff"></rect>` +
+            `<text class="outline-stroke-hole" x="0" y="1">${escaped}</text>` +
+            `</mask>`;
+        maskRef = ` mask="url(#${id})"`;
+    }
 
     return (
-        `-webkit-text-stroke-color:${rgba};` +
-        `text-stroke-color:${rgba};` +
-        `text-shadow:${outlineShadowLayers(
-            rgba,
-            1.3,
-            join
-        )}`
+        `<svg class="outline-stroke" aria-hidden="true" focusable="false">` +
+        mask +
+        `<text class="outline-stroke-line" x="0" y="1"${maskRef} stroke="${color}" stroke-linejoin="${join}">` +
+        `${escaped}</text></svg>`
     );
 }
 
@@ -508,14 +493,14 @@ function renderStyledSpan(
     const classes =
         styleClasses(style);
 
-    const inlineCss =
-        styleInlineCss(style);
-
-    const outlineCss =
-        outlineInlineCss(style);
+    const outlineSvg =
+        outlineSvgHtml(escaped, style);
 
     const hasOutline =
-        !!outlineCss;
+        !!outlineSvg;
+
+    const inlineCss =
+        styleInlineCss(style, hasOutline);
 
     const needsSpan =
         classes ||
@@ -528,7 +513,7 @@ function renderStyledSpan(
 
     const innerContent =
         hasOutline
-            ? `<i class="styled-char-outline-fx" style="${outlineCss}">${escaped}</i>`
+            ? `<i class="styled-char-outline-fx">${outlineSvg}<span class="styled-char-fill">${escaped}</span></i>`
             : escaped;
 
     return (
@@ -2182,7 +2167,7 @@ const FONT_LIST = [
         asset:
             "rbxasset://fonts/families/DenkOne.json",
         previewFamily:
-            "'Oswald', sans-serif"
+            "'Denk One', sans-serif"
     },
     {
         name: "Fondamento",
@@ -2196,7 +2181,7 @@ const FONT_LIST = [
         asset:
             "rbxasset://fonts/families/FredokaOne.json",
         previewFamily:
-            "'Fredoka', sans-serif"
+            "'Fredoka One', sans-serif"
     },
     {
         name: "Grenze Gotisch",
@@ -2698,7 +2683,7 @@ document.addEventListener(
             ) {
                 panel.style.setProperty(
                     "transform",
-                    window.matchMedia("(max-width: 600px)").matches
+                    isMobileLayout()
                         ? "none"
                         : "translateX(var(--offset-x)) translateY(var(--offset-y)) scaleY(1)",
                     "important"
@@ -2739,43 +2724,87 @@ document.addEventListener(
                 "none";
         });
 
-        mapping.forEach(
-            mappingItem => {
-                const btn =
-                    document.getElementById(
-                        mappingItem.buttonId
-                    );
+        const toggles = mapping
+            .map(mappingItem => ({
+                btn: document.getElementById(mappingItem.buttonId),
+                panel: document.querySelector(mappingItem.panelSelector)
+            }))
+            .filter(item => item.btn && item.panel);
 
-                const panel =
-                    document.querySelector(
-                        mappingItem.panelSelector
-                    );
+        function syncToggleButtons() {
+            toggles.forEach(({ btn, panel }) => {
+                btn.setAttribute(
+                    "aria-expanded",
+                    panel.classList.contains("menu-closed") ? "false" : "true"
+                );
+            });
+        }
 
-                if (!btn || !panel) {
-                    return;
+        // Scrolls just enough to show a freshly opened panel below the
+        // sticky editor on the stacked mobile layout.
+        function revealPanel(panel) {
+            requestAnimationFrame(() => {
+                const header = document.querySelector(".first-section");
+                const rect = panel.getBoundingClientRect();
+                const headerRect = header ? header.getBoundingClientRect() : null;
+                // In the sideways layout the editor sits in another column,
+                // so it only covers the panel when they overlap horizontally.
+                const headerBottom =
+                    headerRect &&
+                    headerRect.right > rect.left &&
+                    headerRect.left < rect.right
+                        ? Math.max(0, headerRect.bottom)
+                        : 0;
+                const gap = 12;
+                const topLimit = headerBottom + gap;
+                let delta = 0;
+
+                if (rect.top < topLimit) {
+                    delta = rect.top - topLimit;
+                } else if (rect.bottom > window.innerHeight - gap) {
+                    delta = Math.min(
+                        rect.bottom - (window.innerHeight - gap),
+                        rect.top - topLimit
+                    );
                 }
 
-                btn.addEventListener(
-                    "click",
-                    () => {
-                        const isClosed =
-                            panel.classList.contains(
-                                "menu-closed"
-                            );
+                if (delta) {
+                    window.scrollBy({ top: delta, behavior: "smooth" });
+                }
+            });
+        }
 
-                        if (isClosed) {
-                            openPanel(
-                                panel
-                            );
-                        } else {
-                            closePanel(
-                                panel
-                            );
-                        }
+        toggles.forEach(({ btn, panel }) => {
+            btn.addEventListener("click", () => {
+                const isClosed = panel.classList.contains("menu-closed");
+
+                if (isClosed) {
+                    if (isMobileLayout()) {
+                        // Small screens show one panel at a time.
+                        toggles.forEach(other => {
+                            if (
+                                other.panel !== panel &&
+                                !other.panel.classList.contains("menu-closed")
+                            ) {
+                                closePanel(other.panel);
+                            }
+                        });
                     }
-                );
-            }
-        );
+
+                    openPanel(panel);
+
+                    if (isMobileLayout()) {
+                        revealPanel(panel);
+                    }
+                } else {
+                    closePanel(panel);
+                }
+
+                syncToggleButtons();
+            });
+        });
+
+        syncToggleButtons();
 
         (function initPicker() {
             const sv =
@@ -2877,6 +2906,10 @@ document.addEventListener(
             };
 
             let activeGradientStop = 0;
+
+            // Picker state saved when leaving solid mode, so switching back
+            // shows the same solid color the user had before.
+            let solidPickerState = null;
 
             let gradientPointerId = null;
 
@@ -3251,6 +3284,40 @@ document.addEventListener(
                 return gradientConfig.colors;
             }
 
+            function showHexWithoutApplying(hex) {
+                syncingFromSelection = true;
+                setFromHex(hex, false);
+                syncingFromSelection = false;
+            }
+
+            // In gradient mode the picker edits the active stop, so it has to
+            // show that stop's color, not the selection's or the solid one.
+            function syncPickerToActiveGradientStop() {
+                if (gradientConfig.type === GRADIENT_TYPES.RAINBOW) {
+                    return;
+                }
+
+                const color = gradientConfig.colors[activeGradientStop];
+
+                if (color) {
+                    showHexWithoutApplying(color);
+                }
+            }
+
+            function restoreSolidPicker() {
+                if (!solidPickerState) {
+                    return;
+                }
+
+                H = solidPickerState.H;
+                S = solidPickerState.S;
+                V = solidPickerState.V;
+
+                syncingFromSelection = true;
+                setFromHSV(false);
+                syncingFromSelection = false;
+            }
+
 function renderGradientStopColors() {
     if (!gradientStopColors) {
         return;
@@ -3332,10 +3399,16 @@ function renderGradientStopColors() {
                     );
                 }
 
+                // Presets start from the color the user had in solid mode.
+                const baseColor =
+                    (solidPickerState && solidPickerState.hex) ||
+                    colorHexInput.value ||
+                    "#ff33cc";
+
                 if (type === GRADIENT_TYPES.TWO_COLOR || type === GRADIENT_TYPES.OUTER_MIDDLE) {
-                    gradientConfig.colors = [colorHexInput.value || "#ff33cc", "#ffffff"];
+                    gradientConfig.colors = [baseColor, "#ffffff"];
                 } else if (type === GRADIENT_TYPES.THREE_COLOR) {
-                    gradientConfig.colors = ["#ff0000", colorHexInput.value || "#ff33cc", "#0000ff"];
+                    gradientConfig.colors = ["#ff0000", baseColor, "#0000ff"];
                 } else {
                     gradientConfig.colors = ["#ff0000", "#00ff00", "#0000ff"];
                 }
@@ -3351,6 +3424,7 @@ if (type === GRADIENT_TYPES.THREE_COLOR) {
                 renderGradientPill();
                 renderGradientStopColors();
                 syncGradientLayout();
+                syncPickerToActiveGradientStop();
                 applyGradientToSelection(gradientConfig);
             }
 
@@ -3364,7 +3438,7 @@ if (type === GRADIENT_TYPES.THREE_COLOR) {
                 }
 
                 if (
-                    window.matchMedia("(max-width: 600px)").matches ||
+                    isMobileLayout() ||
                     colorPanel.dataset.colorMode !== "gradient"
                 ) {
                     stylePanel.style.top = "";
@@ -3390,6 +3464,17 @@ if (type === GRADIENT_TYPES.THREE_COLOR) {
                     return;
                 }
 
+                const previousMode = colorPanel.dataset.colorMode;
+
+                if (mode === "gradient" && previousMode !== "gradient") {
+                    solidPickerState = {
+                        H,
+                        S,
+                        V,
+                        hex: colorHexInput.value
+                    };
+                }
+
                 colorPanel.dataset.colorMode = mode;
                 colorPanel.classList.toggle(
                     "rainbow-mode",
@@ -3405,6 +3490,13 @@ if (type === GRADIENT_TYPES.THREE_COLOR) {
                 if (mode === "gradient") {
                     renderGradientPill();
                     renderGradientStopColors();
+                    syncPickerToActiveGradientStop();
+                } else if (previousMode === "gradient") {
+                    // Same state as working only in solid mode: the last solid
+                    // color, replaced by the selection's color when it is
+                    // uniform, or flagged as mixed when it is not.
+                    restoreSolidPicker();
+                    syncColorPickerFromSelection();
                 }
 
                 syncGradientLayout();
@@ -3441,11 +3533,7 @@ if (type === GRADIENT_TYPES.THREE_COLOR) {
 
                     activeGradientStop = Number(chip.dataset.stopIndex);
                     renderGradientStopColors();
-
-                    const color = gradientConfig.colors[activeGradientStop];
-                    syncingFromSelection = true;
-                    setFromHex(color, false);
-                    syncingFromSelection = false;
+                    syncPickerToActiveGradientStop();
                 });
             }
 
@@ -3572,6 +3660,14 @@ if (type === GRADIENT_TYPES.THREE_COLOR) {
                         ? opacities[0]
                         : 1
                 );
+
+                if (
+                    colorPanel &&
+                    colorPanel.dataset.colorMode === "gradient"
+                ) {
+                    syncPickerToActiveGradientStop();
+                    return;
+                }
 
                 const prop =
                     outlineMode
@@ -4557,6 +4653,57 @@ if (type === GRADIENT_TYPES.THREE_COLOR) {
     document.addEventListener("keydown", e => {
         if (e.key === "Escape" && modal.classList.contains("modal-open")) {
             closeModal();
+        }
+    });
+})();
+
+// ---------------------------------------------------------------------
+// Footer: click to copy the Discord username
+// ---------------------------------------------------------------------
+(function initDiscordCopy() {
+    const button = document.getElementById("discord-copy");
+
+    if (!button) {
+        return;
+    }
+
+    let feedbackTimer = null;
+
+    function copyWithFallback(text) {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+
+        try {
+            document.execCommand("copy");
+        } finally {
+            area.remove();
+        }
+    }
+
+    function showCopied() {
+        button.classList.add("is-copied");
+        clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => {
+            button.classList.remove("is-copied");
+        }, 1400);
+    }
+
+    button.addEventListener("click", () => {
+        const text = button.dataset.copy || button.textContent.trim();
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+                .writeText(text)
+                .catch(() => copyWithFallback(text))
+                .finally(showCopied);
+        } else {
+            copyWithFallback(text);
+            showCopied();
         }
     });
 })();
