@@ -1,7 +1,8 @@
-# Nullscape Lobby Stylizer
+# Nullscape Lobby Title Generator
 
-A small web tool for styling Roblox lobby names — pick fonts, colors,
-outlines, and letter-by-letter gradients.
+A small web tool for styling your Nullscape lobby name — pick fonts, colors,
+outlines, and letter-by-letter gradients. Works with any Roblox game that
+supports rich text.
 
 **Live site:** https://onlygabydev.github.io/Roblox-rich-text-compiler/
 
